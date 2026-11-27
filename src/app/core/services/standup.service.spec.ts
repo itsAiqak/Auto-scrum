@@ -1,27 +1,33 @@
+import { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { StandupService } from './standup.service';
 import { addWorkdays, daysAgo, isWorkday, relativeDay } from '../../shared/utils/workday';
 import { countdown } from '../../shared/utils/stopwatch';
 import { standupToText } from '../../shared/utils/standup-text';
 import { StandupReminderService } from './standup-reminder.service';
-import { PUSH_API_URL, PushFeedService } from './push-feed.service';
+import { PushFeedService } from './push-feed.service';
 import { Commit, DayPlan } from '../../shared/models/standup.models';
 
-/** A commit really pushed through Ascrum: mine unless another email is given. My commits come only from these. */
+/** A commit really pushed through the AutoScrum extension: mine unless another email is given. My commits come only from these. */
 const pushed = (sha: string, branch: string, timestamp: string, authorEmail = 'haiqal.hazhari@tmrnd.com.my'): Commit => ({
   sha, authorEmail, repo: 'auto-scrum', branch, message: 'feat(feed): show pushes from VS Code', timestamp, filesChanged: 2
 });
-/** My push on `date` that finishes 'Add date navigation to the board' (my dummy plan for yesterday). */
+/** My push on `date` that finishes 'Add date navigation to the board' (my plan for yesterday in `withYesterdayPlan`). */
 const dateNavigation = (date: string): Commit => ({ ...pushed('d1', 'feature/date-picker', `${date}T09:50`), message: 'feat(board): workday date navigation' });
 
-/** A stand-in API that already has these plans saved; it answers PUTs and keeps a record of them. */
-const api = (saved: DayPlan[]) =>
-  vi.fn(async (_url: string, init?: RequestInit) => (init?.method === 'PUT' ? new Response(init.body) : Response.json(saved)));
-/** My plan for `date` as saved in the API. */
-const savedPlan = (date: string, today: string[], more: Partial<DayPlan> = {}): DayPlan => ({
-  memberId: 'haiqal', date, notes: [], today: today.map(text => ({ text, source: 'manual' })), blockers: ['Saved blocker'],
+/** My plan for `date`, as if typed earlier. */
+const myPlan = (date: string, today: string[], more: Partial<DayPlan> = {}): DayPlan => ({
+  memberId: 'haiqal', date, notes: [], today: today.map(text => ({ text, source: 'manual' })), blockers: ['Earlier blocker'],
   resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null, ...more
 });
+/** Puts plans of mine for past days in memory. The app can't load them (the backend has no plans), and I have no dummy ones. */
+const seedMyPlans = (service: StandupService, plans: DayPlan[]) =>
+  (service as unknown as { plans: WritableSignal<DayPlan[]> }).plans.update(current => [...current, ...plans]);
+/** My plan for yesterday: two items, one blocker. */
+const withYesterdayPlan = async (service: StandupService) =>
+  seedMyPlans(service, [
+    myPlan(service.myStandup().yesterdayDate, ['Add date navigation to the board', 'Respond to review on PR #12'], { blockers: ['Waiting for design review of the board layout'] })
+  ]);
 
 describe('StandupService', () => {
   let service: StandupService;
@@ -30,6 +36,7 @@ describe('StandupService', () => {
     TestBed.configureTestingModule({});
     service = TestBed.inject(StandupService);
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('starts with my standup as an unsubmitted draft', () => {
     expect(service.myStandup().submittedAt).toBeNull();
@@ -44,7 +51,8 @@ describe('StandupService', () => {
     expect(service.mySuggestions().map(s => s.text)).not.toContain(first.text);
   });
 
-  it("checks yesterday's plan against commits and carries unfinished items over", () => {
+  it("checks yesterday's plan against commits and carries unfinished items over", async () => {
+    await withYesterdayPlan(service);
     // 'Add date navigation to the board' matches the pushed date-picker commit; 'Respond to review on PR #12' has none.
     TestBed.inject(PushFeedService).commits.set([dateNavigation(service.myStandup().yesterdayDate)]);
     const review = service.myStandup().planReview;
@@ -55,7 +63,8 @@ describe('StandupService', () => {
     expect(service.mySuggestions()[0]).toEqual({ text: 'Respond to review on PR #12', source: 'carried' });
   });
 
-  it('lets the owner override the auto-detected plan status', () => {
+  it('lets the owner override the auto-detected plan status', async () => {
+    await withYesterdayPlan(service);
     TestBed.inject(PushFeedService).commits.set([dateNavigation(service.myStandup().yesterdayDate)]);
     service.setPlanReviewDone(1, true);
     expect(service.myStandup().planReview[1]).toEqual({ text: 'Respond to review on PR #12', done: true, auto: false });
@@ -87,14 +96,19 @@ describe('StandupService', () => {
     expect(myCard.submittedAt).not.toBeNull();
   });
 
-  it('has no dummy commits for me: my Yesterday and My Work are real pushes only, teammates keep theirs', () => {
+  it('has no dummy commits or plans for me, only for teammates', () => {
     expect(service.myStandup().yesterday).toEqual([]);
     expect(service.myBranches()).toEqual([]);
-    expect(service.board().find(s => s.member.id === 'farid')!.yesterday.length).toBeGreaterThan(0);
+    expect(service.myStandup().planReview).toEqual([]);
+    expect(service.pendingBlockers()).toEqual([]);
+    expect(service.myHistory()).toEqual([]);
+    const farid = service.board().find(s => s.member.id === 'farid')!;
+    expect(farid.yesterday.length).toBeGreaterThan(0);
+    expect(farid.today.length).toBeGreaterThan(0);
   });
 });
 
-describe('StandupService: real pushes from Ascrum', () => {
+describe('StandupService: real pushes from the AutoScrum extension', () => {
   let service: StandupService;
   let feed: PushFeedService;
 
@@ -134,53 +148,18 @@ describe('StandupService: real pushes from Ascrum', () => {
   });
 });
 
-describe('StandupService: saving my plans to the API', () => {
-  let service: StandupService;
-  /** [url, plan] of each PUT so far. */
-  const puts = (fetch: ReturnType<typeof api>) =>
-    fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url, init]): [string, DayPlan] => [url, JSON.parse(init!.body as string)]);
-
-  beforeEach(() => {
+describe('StandupService: my plans stay in memory', () => {
+  it('keeps edits without calling any backend (it has nothing to save plans in)', () => {
     TestBed.configureTestingModule({});
-    service = TestBed.inject(StandupService);
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('saves nothing before connect(), so tests never reach the API', () => {
-    const fetch = api([]);
+    const service = TestBed.inject(StandupService);
+    const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    service.addItem('today', 'Not saved');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('loads my saved plan over the dummy one', async () => {
-    vi.stubGlobal('fetch', api([savedPlan(service.latestDate, ['Saved item'])]));
-    await service.connect();
-    expect(service.myStandup().today.map(item => item.text)).toEqual(['Saved item']);
-    expect(service.myStandup().blockers).toEqual(['Saved blocker']);
-  });
-
-  it('saves the whole plan for the day after each edit', async () => {
-    const fetch = api([]);
-    vi.stubGlobal('fetch', fetch);
-    await service.connect();
     service.addItem('today', 'Build member detail page');
     service.addItem('blockers', 'Waiting for repo access');
-    await vi.waitFor(() =>
-      expect(puts(fetch).at(-1)).toEqual([
-        `${PUSH_API_URL}/plans/haiqal/${service.latestDate}`,
-        expect.objectContaining({ today: [{ text: 'Build member detail page', source: 'manual' }], blockers: ['Waiting for repo access'] })
-      ])
-    );
-  });
-
-  it('keeps an edit made while loading, on top of the saved plan, and saves both', async () => {
-    const fetch = api([savedPlan(service.latestDate, ['Saved item'])]);
-    vi.stubGlobal('fetch', fetch);
-    service.addItem('today', 'Typed while loading');
-    await service.connect();
-    expect(service.myStandup().today.map(item => item.text)).toEqual(['Saved item', 'Typed while loading']);
-    await vi.waitFor(() => expect(puts(fetch).at(-1)?.[1].today.map(item => item.text)).toEqual(['Saved item', 'Typed while loading']));
+    expect(service.myStandup().today.map(item => item.text)).toEqual(['Build member detail page']);
+    expect(service.myStandup().blockers).toEqual(['Waiting for repo access']);
+    expect(fetch).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -194,18 +173,12 @@ describe('StandupService: Looking Back, real data only', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('leaves out the dummy plans', () => {
-    expect(service.myHistory()).toEqual([]);
-    expect(service.myStats()).toMatchObject({ days: 0, planTotal: 0 });
-  });
-
-  it('builds history and stats from my saved plans and my pushes', async () => {
-    vi.stubGlobal('fetch', api([
-      savedPlan(workdaysAgo(1), ['Add date navigation to the board', 'Respond to review on PR #12'], { submittedAt: '09:20' }),
-      savedPlan(workdaysAgo(3), ['Define standup models and dummy data'], { blockers: [], submittedAt: '09:45' })
-    ]));
-    await service.connect();
-    // 1 and 3 workdays ago finish a plan item each; 2 workdays ago has a push but no saved plan (its dummy one is left out).
+  it('builds history and stats from my plans and my pushes', () => {
+    seedMyPlans(service, [
+      myPlan(workdaysAgo(1), ['Add date navigation to the board', 'Respond to review on PR #12'], { submittedAt: '09:20' }),
+      myPlan(workdaysAgo(3), ['Define standup models and dummy data'], { blockers: [], submittedAt: '09:45' })
+    ]);
+    // 1 and 3 workdays ago finish a plan item each; 2 workdays ago has a push but no plan.
     TestBed.inject(PushFeedService).commits.set([
       dateNavigation(workdaysAgo(1)),
       pushed('p2', 'main', `${workdaysAgo(2)}T15:00`),
@@ -225,19 +198,36 @@ describe('StandupService: Looking Back, real data only', () => {
     });
   });
 
+  it("lists my pushes for My Work's Trail by day, newest first, all branches together", () => {
+    const today = service.latestDate;
+    TestBed.inject(PushFeedService).commits.set([
+      pushed('a1', 'feature/push-feed', `${workdaysAgo(1)}T10:15`),
+      pushed('b1', 'main', `${today}T09:00`),
+      pushed('a2', 'feature/push-feed', `${today}T11:30`),
+      pushed('x1', 'main', `${today}T12:00`, 'someone@else.com'),
+      pushed('old', 'main', `${workdaysAgo(11)}T10:00`)
+    ]);
+    expect(service.myPushDays().map(day => [day.date, day.commits.map(c => c.sha)])).toEqual([
+      [today, ['a2', 'b1']],
+      [workdaysAgo(1), ['a1']]
+    ]);
+  });
+
   it('goes back two weeks of workdays', () => {
     TestBed.inject(PushFeedService).commits.set([pushed('a', 'main', `${workdaysAgo(10)}T10:00`), pushed('b', 'main', `${workdaysAgo(11)}T10:00`)]);
     expect(service.myHistory().map(day => day.date)).toEqual([workdaysAgo(10)]);
   });
 });
 
-describe('StandupService: getting ready', () => {
+describe("StandupService: getting ready, after yesterday's plan", () => {
   let service: StandupService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({});
     service = TestBed.inject(StandupService);
+    await withYesterdayPlan(service);
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('tracks readiness: yesterday reviewed, today planned, blockers reviewed', () => {
     expect(service.readiness().done).toBe(0);

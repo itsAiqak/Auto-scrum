@@ -1,0 +1,23 @@
+:host { display: grid; gap: 16px; }
+
+.filter { justify-self: start; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 14px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 700; }
+.filter:focus-within { border-color: var(--primary); }
+.filter select { min-width: 0; max-width: 260px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+
+// One rail going down (the list's left border): a big dot per day, a small one per commit, both centred on it.
+.trail { margin: 0 0 0 7px; padding: 0 0 0 8px; list-style: none; display: grid; gap: 4px; border-left: 2px solid var(--border); }
+.day { position: relative; padding: 4px 0 14px 18px; }
+.day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.dot { position: absolute; left: -16px; top: 9px; width: 14px; height: 14px; border-radius: 50%; background: var(--tertiary); box-shadow: 0 0 0 4px var(--surface); }
+.meta { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 700; }
+.commits { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.commit { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 13px; }
+.commit::before { content: ''; position: absolute; left: -32px; top: 4px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; background: var(--surface); border: 2px solid var(--border); }
+.branch { justify-self: start; max-width: 100%; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--primary); font-weight: 800; text-align: left; }
+.branch:hover > span { text-decoration: underline; }
+.branch > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch small { color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.time { color: var(--muted); font-size: 12px; font-weight: 700; }
+.message { grid-column: 1 / -1; margin: 0; color: var(--text); line-height: 1.4; overflow-wrap: anywhere; }
+.empty { color: var(--muted); font-style: italic; padding-left: 18px; }
+.older { justify-self: start; }

@@ -14,7 +14,7 @@ export type Member = {
 export type Commit = {
   sha: string;
   authorEmail: string;
-  /** Git author name, when the source sends it (Ascrum does). */
+  /** Git author name, when the source sends it (the AutoScrum extension does). */
   authorName?: string;
   repo: string;
   branch: string;
@@ -99,6 +99,12 @@ export type Standup = {
   resolvedBlockers: string[];
   reviewed: { yesterday: boolean; blockers: boolean };
   submittedAt: string | null;
+};
+
+/** One day of My Work's Trail: my commits that day, from every branch, newest first. */
+export type PushDay = {
+  date: string;
+  commits: Commit[];
 };
 
 /** One past day in "Looking back". */

@@ -5,7 +5,7 @@ import { addWorkdays } from '../../shared/utils/workday';
 // `day` is a workday offset from the latest workday: 0 = today, 1 = yesterday, ...
 
 export const MOCK_MEMBERS: Member[] = [
-  // The 2nd email is the real `git config user.email`, so pushes sent by the Ascrum extension land on My Standup.
+  // The 2nd email is the real `git config user.email`, so pushes sent by the AutoScrum extension land on My Standup.
   { id: 'haiqal', name: 'Haiqal', initials: 'HQ', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#7050e8', gitEmails: ['haiqal@example.com', 'haiqal.hazhari@tmrnd.com.my'] },
   { id: 'aina', name: 'Aina Rahman', initials: 'AR', role: 'Backend Developer', team: 'Backend', avatarColor: '#dc1bb9', gitEmails: ['aina@example.com'] },
   { id: 'farid', name: 'Farid Ismail', initials: 'FI', role: 'Backend Developer', team: 'Backend', avatarColor: '#3534df', gitEmails: ['farid@example.com'] },
@@ -15,7 +15,7 @@ export const MOCK_MEMBERS: Member[] = [
 type MockCommit = [memberId: string, day: number, time: string, repo: string, branch: string, message: string, filesChanged: number];
 
 const MOCK_COMMITS: MockCommit[] = [
-  // Haiqal (the signed-in user) has none: their commits are real pushes only, from Ascrum through the API.
+  // Haiqal (`me`) has none: their commits are real pushes only, from the AutoScrum extension through the backend.
 
   // Aina
   ['aina', 4, '10:10', 'payment-service', 'feature/payment-webhook', 'feat(webhook): receive gateway callbacks', 4],
@@ -55,11 +55,7 @@ const suggested = (text: string): PlanItem => ({ text, source: 'suggested' });
 type MockPlan = { memberId: string; day: number; today: PlanItem[]; notes?: string[]; blockers?: string[]; submittedAt?: string | null };
 
 const MOCK_PLANS: MockPlan[] = [
-  { memberId: 'haiqal', day: 3, today: [manual('Define standup models and dummy data')] },
-  { memberId: 'haiqal', day: 2, today: [manual('Build standup board cards'), suggested('Open PR for feature/standup-models')], submittedAt: '09:41' },
-  { memberId: 'haiqal', day: 1, today: [manual('Add date navigation to the board'), suggested('Respond to review on PR #12')], blockers: ['Waiting for design review of the board layout'] },
-  // Today's standup is still a draft, so the dashboard has something to fill in.
-  { memberId: 'haiqal', day: 0, today: [], submittedAt: null },
+  // Haiqal (the signed-in user) has none: their plans are real only, saved in the API.
 
   { memberId: 'aina', day: 3, today: [manual('Finish webhook tests'), manual('Write webhook setup docs')] },
   { memberId: 'aina', day: 2, today: [manual('Start refund API'), suggested('Merge feature/payment-webhook (PR #31)')] },
@@ -85,17 +81,17 @@ export const MOCK_SUGGESTIONS: Record<string, string[]> = {
   meiling: ['Open PR for feature/i18n', 'Continue feature/i18n: checkout pages not translated yet']
 };
 
-/** Who `me` is when nobody is logged in: only in unit tests, since every page needs a login. */
+/** Who `me` is. There is no login (the backend has none), so the app always shows this member. */
 export const MOCK_CURRENT_USER_ID = 'haiqal';
 
 /** Oldest standup day the dummy data can fully show (its "yesterday" still has commits). */
 export const MOCK_HISTORY_DAYS = 3;
 
-/** Turns the day offsets above into real dates, counted back from `anchor`. */
-export function buildMockData(anchor: string): { commits: Commit[]; plans: DayPlan[] } {
+/** Turns the day offsets above into real dates, counted back from `anchor`. Leaves out `me`, whose data is always real. */
+export function buildMockData(anchor: string, leaveOut: string): { commits: Commit[]; plans: DayPlan[] } {
   const emailOf = (memberId: string) => MOCK_MEMBERS.find(m => m.id === memberId)?.gitEmails[0] ?? '';
 
-  const commits = MOCK_COMMITS.map(([memberId, day, time, repo, branch, message, filesChanged], index): Commit => ({
+  const commits = MOCK_COMMITS.filter(([memberId]) => memberId !== leaveOut).map(([memberId, day, time, repo, branch, message, filesChanged], index): Commit => ({
     sha: (0x3a1f9c0 + index * 104729).toString(16).slice(0, 7),
     authorEmail: emailOf(memberId),
     repo,
@@ -105,7 +101,7 @@ export function buildMockData(anchor: string): { commits: Commit[]; plans: DayPl
     filesChanged
   }));
 
-  const plans = MOCK_PLANS.map(({ memberId, day, today, notes, blockers, submittedAt }): DayPlan => ({
+  const plans = MOCK_PLANS.filter(plan => plan.memberId !== leaveOut).map(({ memberId, day, today, notes, blockers, submittedAt }): DayPlan => ({
     memberId,
     date: addWorkdays(anchor, -day),
     notes: notes ?? [],

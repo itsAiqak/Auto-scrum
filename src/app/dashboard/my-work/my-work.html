@@ -1,12 +1,13 @@
 <div class="panel-head">
-  <div class="title-block"><h2 id="work-heading">My Work</h2><p>Branches you pushed to, newest first</p></div>
+  <div class="title-block"><h2 id="work-heading">My Work</h2><p>{{ view() === 'trail' ? 'Your pushes day by day, all branches together' : 'Branches you pushed to, newest first' }}</p></div>
   <div class="actions">
     @if (pushFeed.connected()) {
-      <span class="pill pill-primary" title="Pushes from the Ascrum VS Code extension show up here as they happen"><i class="bi bi-broadcast" aria-hidden="true"></i> Live from VS Code</span>
+      <span class="pill pill-primary" title="Pushes from the AutoScrum VS Code extension, as of when this page opened. Refresh to see newer ones."><i class="bi bi-plug" aria-hidden="true"></i> From VS Code</span>
     }
     <div class="segmented" role="group" aria-label="My Work view">
       <button [class.active]="view() === 'branches'" [attr.aria-pressed]="view() === 'branches'" (click)="view.set('branches')"><i class="bi bi-grid" aria-hidden="true"></i> Branches</button>
       <button [class.active]="view() === 'timeline'" [attr.aria-pressed]="view() === 'timeline'" (click)="view.set('timeline')"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Timeline</button>
+      <button [class.active]="view() === 'trail'" [attr.aria-pressed]="view() === 'trail'" (click)="view.set('trail')"><i class="bi bi-signpost-split" aria-hidden="true"></i> Trail</button>
     </div>
   </div>
 </div>
@@ -23,8 +24,8 @@
 @if (!standup.myBranches().length) {
   <div class="empty">
     <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-    <p><b>No pushes yet.</b> Push from VS Code with the Ascrum extension installed, and your branches show up here.</p>
-    @if (!pushFeed.connected()) { <p class="hint">Can't reach the Auto-Scrum API yet, still trying...</p> }
+    <p><b>No pushes yet.</b> Push from VS Code with the AutoScrum extension installed, then refresh: your branches show up here.</p>
+    @if (!pushFeed.connected()) { <p class="hint">Can't reach the AutoScrum backend (port 3000) yet, still trying...</p> }
   </div>
 } @else if (view() === 'branches') {
   <div class="grid">
@@ -39,8 +40,10 @@
       {{ showOlder() ? 'Hide' : 'Show' }} {{ olderCount() }} older {{ olderCount() === 1 ? 'branch' : 'branches' }}
     </button>
   }
-} @else {
+} @else if (view() === 'timeline') {
   <app-push-timeline [branches]="branches()" (open)="openBranch($event)" />
+} @else {
+  <app-push-trail [days]="trail()" (open)="openBranch($event)" />
 }
 
 <app-work-dialog />

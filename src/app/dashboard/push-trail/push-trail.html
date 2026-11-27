@@ -1,0 +1,45 @@
+@if (branchCount() > 1) {
+  <label class="filter">
+    <i class="bi bi-funnel" aria-hidden="true"></i>
+    <select aria-label="Show one branch" (change)="branch.set($any($event.target).value || null)">
+      <option value="" [selected]="!only()">All branches</option>
+      @for (repo of repos(); track repo.repo) {
+        <optgroup [label]="repo.repo">
+          @for (name of repo.branches; track name) {
+            <option [value]="repo.repo + '/' + name" [selected]="only() === repo.repo + '/' + name">{{ name }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+  </label>
+}
+
+<ol class="trail">
+  @for (day of shown(); track day.date) {
+    <li class="day">
+      <div class="day-head">
+        <span class="dot" aria-hidden="true"></span>
+        <b>{{ day.date | date: 'EEEE, d MMM' }}</b>
+        <span class="meta">{{ day.commits.length }} {{ day.commits.length === 1 ? 'commit' : 'commits' }}</span>
+      </div>
+      <ul class="commits">
+        @for (commit of day.commits; track commit.sha) {
+          <li class="commit">
+            <button class="branch" (click)="open.emit(commit)" [title]="'Commit details of ' + commit.branch">
+              <i class="bi bi-git" aria-hidden="true"></i><span>{{ commit.branch }}</span><small>{{ commit.repo }}</small>
+            </button>
+            <span class="time">{{ commit.timestamp | date: 'HH:mm' }}</span>
+            <p class="message">{{ commit.message }}</p>
+          </li>
+        }
+      </ul>
+    </li>
+  } @empty {
+    <li class="empty">No pushes in the last two weeks.</li>
+  }
+</ol>
+@if (olderCount()) {
+  <button class="btn btn-ghost older" (click)="showOlder.set(!showOlder())">
+    {{ showOlder() ? 'Hide' : 'Show' }} {{ olderCount() }} older {{ olderCount() === 1 ? 'day' : 'days' }}
+  </button>
+}

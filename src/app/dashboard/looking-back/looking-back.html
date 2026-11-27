@@ -1,8 +1,5 @@
+<!-- No on time / late for now (user request, 2026-11-11); myStats.onTime and HistoryDay.onTime still exist. -->
 <div class="stats">
-  <div class="stat">
-    <div class="ring" [style.--value]="stats().onTimePercent" style="--ring-color: var(--tertiary)"><span>{{ stats().onTimePercent }}%</span></div>
-    <div><b>{{ stats().onTime }}/{{ stats().days }}</b><small>Submitted on time</small></div>
-  </div>
   <div class="stat">
     <div class="ring" [style.--value]="stats().planPercent"><span>{{ stats().planPercent }}%</span></div>
     <div><b>{{ stats().planDone }}/{{ stats().planTotal }}</b><small>Plan items done</small></div>
@@ -21,13 +18,8 @@
   @for (day of history(); track day.date) {
     <li class="day">
       <div class="day-head">
-        <span class="dot" [class.late]="!day.onTime" aria-hidden="true"></span>
-        <b>{{ day.date | date: 'EEE, d MMM' }}</b>
-        @if (day.submittedAt) {
-          <span class="pill" [class]="day.onTime ? 'pill-tertiary' : 'pill-neutral'">{{ day.onTime ? 'On time' : 'Late' }} · {{ day.submittedAt }}</span>
-        } @else {
-          <span class="pill pill-neutral">Not submitted</span>
-        }
+        <span class="dot" aria-hidden="true"></span>
+        <b>{{ day.date | date: 'EEEE, d MMM' }}</b>
         <span class="meta">{{ day.commitCount }} {{ day.commitCount === 1 ? 'commit' : 'commits' }} · {{ day.plan.length ? 'plan ' + doneCount(day.plan) + '/' + day.plan.length + ' done' : 'no plan' }}</span>
       </div>
       <ul class="plan">
@@ -40,7 +32,7 @@
       </ul>
     </li>
   } @empty {
-    <li class="empty">Nothing in the last two weeks yet. Your saved plans and pushes show up here.</li>
+    <li class="empty">No saved plans in the last two weeks yet. What you plan under Today, and your blockers, show up here from the next day.</li>
   }
 </ol>
 @if (olderCount()) {

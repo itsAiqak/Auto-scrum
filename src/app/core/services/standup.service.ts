@@ -1,10 +1,9 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSource, Standup, Suggestion, WorkItem } from '../../shared/models/standup.models';
+import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSource, PushDay, Standup, Suggestion, WorkItem } from '../../shared/models/standup.models';
 import { addWorkdays, latestWorkday } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
 import { MOCK_CURRENT_USER_ID, MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
-import { AuthService } from './auth.service';
-import { PUSH_API_URL, PushFeedService } from './push-feed.service';
+import { PushFeedService } from './push-feed.service';
 
 export const ALL_TEAMS = 'All';
 
@@ -18,12 +17,15 @@ export class StandupService {
   readonly latestDate = latestWorkday();
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
-  // TODO: load members from /api/members too. Teammates' plans and commits are still dummy data;
-  // my plans load from and save to /api/plans once `connect()` runs (main.ts).
+  // The app follows the NestJS backend as it is, and it has no members, login or plans: members are dummy data and
+  // `me` is the dummy current user. Teammates' plans and commits are dummy too. Mine are real: pushes through the
+  // AutoScrum extension (PushFeedService), and plans typed here (in memory only).
   private readonly members: Member[] = MOCK_MEMBERS;
-  private readonly mock = buildMockData(this.latestDate);
+  readonly me: Member = this.members.find(m => m.id === MOCK_CURRENT_USER_ID)!;
+  /** Teammates' dummy data, never mine: no dummy plan of mine can show up or be saved as mine. */
+  private readonly mock = buildMockData(this.latestDate, this.me.id);
   private readonly pushFeed = inject(PushFeedService);
-  /** Dummy commits plus the real ones pushed through the Ascrum VS Code extension. */
+  /** Dummy commits plus the real ones pushed through the AutoScrum VS Code extension. */
   private readonly commits = computed<Commit[]>(() => [...this.mock.commits, ...this.pushFeed.commits()]);
   private readonly plans = signal<DayPlan[]>(this.mock.plans);
 
@@ -78,9 +80,6 @@ export class StandupService {
 
   // ---- My standup (dashboard) ----
 
-  /** The logged-in member (pages need a login). Unit tests run without one and get the dummy user. */
-  private readonly loggedIn = inject(AuthService).member();
-  readonly me: Member = this.members.find(m => m.id === (this.loggedIn?.id ?? MOCK_CURRENT_USER_ID)) ?? this.loggedIn!;
   readonly myStandup = computed(() => this.buildStandup(this.me, this.latestDate));
 
   /** Ideas for today not yet added: unfinished items from yesterday's plan first, then git activity. */
@@ -117,15 +116,15 @@ export class StandupService {
   });
 
   /**
-   * Looking Back: my last two weeks of workdays with a saved plan or a push, newest first. Real data only (plans saved
-   * in the API, pushes from Ascrum), never the dummy plans: what I planned, what got done, blockers, and whether I finished on time.
+   * Looking Back: my last two weeks of workdays with a saved plan or a push, newest first (my data is always real):
+   * what I planned, what got done, blockers, and whether I finished on time.
    */
   readonly myHistory = computed<HistoryDay[]>(() => {
     const days: HistoryDay[] = [];
-    const myPushes = this.pushFeed.commits().filter(c => this.me.gitEmails.includes(c.authorEmail));
+    const myPushes = this.commits().filter(c => this.me.gitEmails.includes(c.authorEmail));
     for (let offset = 1; offset <= LOOKING_BACK_WORKDAYS; offset++) {
       const date = addWorkdays(this.latestDate, -offset);
-      const plan = this.realPlanDates().has(date) ? this.findPlan(this.me.id, date) : undefined;
+      const plan = this.findPlan(this.me.id, date);
       const commits = myPushes.filter(c => c.timestamp.startsWith(date));
       if (!plan && !commits.length) continue;
       days.push({
@@ -164,7 +163,7 @@ export class StandupService {
     })
   );
 
-  /** My Work: every branch I really pushed to (through Ascrum, not dummy data), most recently pushed first. */
+  /** My Work: every branch I really pushed to (through the AutoScrum extension, not dummy data), most recently pushed first. */
   readonly myBranches = computed<BranchWork[]>(() => {
     const branches = new Map<string, BranchWork>();
     const mine = this.pushFeed.commits().filter(c => this.me.gitEmails.includes(c.authorEmail));
@@ -175,6 +174,18 @@ export class StandupService {
       branches.set(key, branch);
     }
     return [...branches.values()];
+  });
+
+  /** My Work's Trail view: my pushes of the last two weeks (today too), all branches together, by day, newest first. */
+  readonly myPushDays = computed<PushDay[]>(() => {
+    const since = addWorkdays(this.latestDate, -LOOKING_BACK_WORKDAYS);
+    const days = new Map<string, Commit[]>();
+    const mine = this.pushFeed.commits().filter(c => this.me.gitEmails.includes(c.authorEmail) && c.timestamp.slice(0, 10) >= since);
+    for (const commit of mine.sort((a, b) => b.timestamp.localeCompare(a.timestamp))) {
+      const date = commit.timestamp.slice(0, 10);
+      days.set(date, [...(days.get(date) ?? []), commit]);
+    }
+    return [...days].map(([date, commits]) => ({ date, commits }));
   });
 
   /** Who wrote a commit: the git author name when the source sent it, else the team member with that email, else the email. */
@@ -234,90 +245,14 @@ export class StandupService {
     this.updateMyPlan(plan => ({ ...plan, submittedAt: time }));
   }
 
-  // ---- Saving my plans (FastAPI /api/plans) ----
-
-  /** False until my saved plans have loaded. Nothing is saved before that, and `connect()` never runs in tests. */
-  private loaded = false;
-  /** Edits made before loading, redone on top of the saved plans so neither is lost. */
-  private readonly earlyEdits: { change: (plan: DayPlan) => DayPlan; date: string }[] = [];
-  /** Days of my plan changed here and not saved yet. */
-  private readonly unsaved = new Set<string>();
-  /** Days whose plan of mine is real: saved in the API, or changed here (and so being saved). The others are dummy data. */
-  private readonly realPlanDates = signal<ReadonlySet<string>>(new Set());
-  private saving = Promise.resolve();
-  private retry?: ReturnType<typeof setTimeout>;
-
-  /** Loads my saved plans over the dummy ones, then saves every edit. While the API is down it keeps trying, backing off to once a minute. */
-  async connect(): Promise<void> {
-    for (let delay = 5_000; !(await this.loadMyPlans()); delay = Math.min(delay * 2, 60_000)) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-    this.save();
-  }
-
-  private async loadMyPlans(): Promise<boolean> {
-    try {
-      const response = await fetch(`${PUSH_API_URL}/plans?memberId=${encodeURIComponent(this.me.id)}`, { credentials: 'include' });
-      if (!response.ok) return false;
-      const saved: DayPlan[] = await response.json();
-      const days = new Set(saved.map(plan => plan.date));
-      this.realPlanDates.update(dates => new Set([...dates, ...days]));
-      this.plans.set([...this.mock.plans.filter(p => p.memberId !== this.me.id || !days.has(p.date)), ...saved]);
-      for (const { change, date } of this.earlyEdits.splice(0)) this.applyToMyPlan(change, date);
-      this.loaded = true;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** PUTs each unsaved day, one request at a time, with the plan as it is when sent. Tries again in 10 s if that fails. */
-  private save(): void {
-    if (!this.loaded) return;
-    this.saving = this.saving.then(async () => {
-      for (const date of this.unsaved) {
-        const plan = this.findPlan(this.me.id, date)!;
-        if (!(await this.put(plan))) {
-          clearTimeout(this.retry);
-          this.retry = setTimeout(() => this.save(), 10_000);
-          return;
-        }
-        // Edited again while saving: the save() queued by that edit sends it.
-        if (this.findPlan(this.me.id, date) === plan) this.unsaved.delete(date);
-      }
-    });
-  }
-
-  private async put(plan: DayPlan): Promise<boolean> {
-    try {
-      const response = await fetch(`${PUSH_API_URL}/plans/${encodeURIComponent(plan.memberId)}/${plan.date}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(plan)
-      });
-      if (!response.ok) console.warn(`Saving the plan for ${plan.date} failed: ${response.status} ${await response.text()}`);
-      return response.ok;
-    } catch {
-      return false;
-    }
-  }
-
   // ---- Helpers ----
 
   private findPlan(memberId: string, date: string): DayPlan | undefined {
     return this.plans().find(p => p.memberId === memberId && p.date === date);
   }
 
+  /** My plans live in memory only: the backend has nothing to save them in, so a refresh loses them. */
   private updateMyPlan(change: (plan: DayPlan) => DayPlan, date = this.latestDate): void {
-    this.applyToMyPlan(change, date);
-    if (!this.loaded) this.earlyEdits.push({ change, date });
-    if (!this.realPlanDates().has(date)) this.realPlanDates.update(dates => new Set([...dates, date]));
-    this.unsaved.add(date);
-    this.save();
-  }
-
-  private applyToMyPlan(change: (plan: DayPlan) => DayPlan, date: string): void {
     const empty: DayPlan = { memberId: this.me.id, date, notes: [], today: [], blockers: [], resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null };
     this.plans.update(plans => {
       const current = plans.find(p => p.memberId === this.me.id && p.date === date);

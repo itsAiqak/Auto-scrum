@@ -1,50 +1,94 @@
 import { Injectable, signal } from '@angular/core';
 import { Commit } from '../../shared/models/standup.models';
+import { toLocalMinute } from '../../shared/utils/workday';
+import { TRACKER_API_URL } from '../api';
+
+/** One commit as the NestJS backend serves it: what the AutoScrum extension posted to POST /tracker. */
+export type TrackerEvent = {
+  id: string;
+  projectId: string;
+  /** The repository's folder name. */
+  repository: string;
+  /** Remote-tracking branch the commit was first seen on, e.g. 'origin/main'. */
+  branch: string | null;
+  commit: {
+    hash: string;
+    /** The whole message: subject, blank line, body. */
+    message: string;
+    author: { name: string; email: string };
+    /** ISO date-time, see `backendDate` */
+    committedAt: string;
+    stats: { files: number; insertions: number; deletions: number };
+  };
+};
 
 /**
- * The FastAPI backend (../../backend/Auto-scrum-be). The Ascrum VS Code extension posts each push here.
- * Reads need a login: calls send the session cookie (`credentials: 'include'`). The Node mock API has no login, so the app no longer works with it.
+ * The backend's dates come back shifted: it stores UTC, but its MySQL driver reads that back as the server's local time
+ * (at +08:00, 8 h early). The shifted date's local clock holds the real UTC time, so read it as UTC.
+ * Assumes the backend runs in the browser's timezone. Drop this once the backend returns real UTC.
  */
-export const PUSH_API_URL = 'http://localhost:4310/api';
+export function backendDate(value: string): Date {
+  const d = new Date(value);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()));
+}
 
-/** Commits really pushed through Ascrum, kept live. StandupService adds them to the dummy data. */
+/** The app's Commit: subject line only, local time, branch without the remote ('origin/'). No web link: the extension doesn't send the remote URL. */
+export function toCommit(event: TrackerEvent): Commit {
+  const { commit } = event;
+  return {
+    sha: commit.hash,
+    authorEmail: commit.author.email,
+    authorName: commit.author.name || undefined,
+    repo: event.repository,
+    branch: event.branch?.replace(/^[^/]+\//, '') || 'unknown',
+    message: commit.message.split('\n', 1)[0].trim(),
+    timestamp: toLocalMinute(backendDate(commit.committedAt)),
+    filesChanged: commit.stats?.files ?? 0
+  };
+}
+
+/** One Commit per sha, from the first event (a commit sent for two projects comes twice). */
+export function toCommits(events: TrackerEvent[]): Commit[] {
+  const commits = new Map<string, Commit>();
+  for (const event of events) {
+    if (!commits.has(event.commit.hash)) commits.set(event.commit.hash, toCommit(event));
+  }
+  return [...commits.values()];
+}
+
+/**
+ * My commits pushed through the AutoScrum extension. StandupService adds them to the dummy data.
+ * The backend has no commit list and no live updates: `GET /tracker/email?email=` gives one commit per email,
+ * loaded once (refresh the page for newer ones).
+ */
 @Injectable({ providedIn: 'root' })
 export class PushFeedService {
   readonly commits = signal<Commit[]>([]);
-  /** False while the API is not running; the app then shows dummy data only. */
+  /** False while the backend can't be reached; the app then shows dummy data only. */
   readonly connected = signal(false);
 
-  /** Loads the pushed commits, then listens for new ones. While the API is down it keeps trying, backing off to once a minute. */
-  async connect(): Promise<void> {
-    for (let delay = 5_000; !(await this.load()); delay = Math.min(delay * 2, 60_000)) {
+  /** Loads the commits of these git emails. While the backend is down it keeps trying, backing off to once a minute. */
+  async connect(emails: string[]): Promise<void> {
+    for (let delay = 5_000; !(await this.load(emails)); delay = Math.min(delay * 2, 60_000)) {
       await new Promise(resolve => setTimeout(resolve, delay));
     }
-    const events = new EventSource(`${PUSH_API_URL}/events`, { withCredentials: true });
-    events.addEventListener('commits', event => this.add(JSON.parse((event as MessageEvent<string>).data)));
-    // EventSource reconnects by itself; reload then to catch pushes made while it was down.
-    events.addEventListener('error', () => this.connected.set(false));
-    events.addEventListener('open', () => {
-      if (!this.connected()) void this.load();
-    });
   }
 
-  private async load(): Promise<boolean> {
+  private async load(emails: string[]): Promise<boolean> {
     try {
-      const response = await fetch(`${PUSH_API_URL}/commits`, { credentials: 'include' });
-      if (!response.ok) return false;
-      this.commits.set(await response.json());
+      const events: TrackerEvent[] = [];
+      for (const email of emails) {
+        const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}`);
+        if (response.status === 404) continue; // nothing pushed from this email yet
+        if (!response.ok) return false;
+        // One event today; also takes a list, in case the backend returns all of them one day.
+        events.push(...[await response.json()].flat());
+      }
+      this.commits.set(toCommits(events));
       this.connected.set(true);
       return true;
     } catch {
       return false;
     }
-  }
-
-  /** New commits are added; known ones are replaced (e.g. they got a GitLab link later). */
-  private add(commits: Commit[]): void {
-    this.commits.update(current => {
-      const incoming = new Map(commits.map(c => [c.sha, c]));
-      return [...current.filter(c => !incoming.has(c.sha)), ...incoming.values()];
-    });
   }
 }

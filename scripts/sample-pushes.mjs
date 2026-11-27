@@ -1,36 +1,37 @@
-// Sends sample pushes "from you" (your git config identity) for the last 3 workdays to the Auto-Scrum API,
+// Sends sample pushes "from you" (your git config identity) for the last 3 workdays to the AutoScrum NestJS backend,
 // so the portal has something to show: Yesterday on My Standup, branch cards and the timeline in My Work.
+// Each commit is posted to POST /tracker exactly like the AutoScrum VS Code extension does.
 //
-// Run:  npm run sample-pushes        (the API must be running: FastAPI or `npm run mock-api`)
-// Env:  API_URL (default http://localhost:4310/api), API_TOKEN if the API needs one, GIT_EMAIL to push as someone else.
-// Safe to run again: commit ids come from the date and message, and the API skips commits it already has.
+// Run:  npm run sample-pushes        (the NestJS backend must be running: ../../backend/autoscrum-backend)
+// Env:  TRACKER_URL (default http://localhost:3000/tracker), PROJECT_ID (default sample-pushes), GIT_EMAIL to push as someone else.
+// Safe to run again: commit hashes come from the date and message, and the backend keeps one row per commit.
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
-const API_URL = (process.env.API_URL ?? 'http://localhost:4310/api').replace(/\/+$/, '');
-const INTT_PORTAL = 'https://gitlab.tmrnd.com.my/intt/intt-portal.git';
+const TRACKER_URL = (process.env.TRACKER_URL ?? 'http://localhost:3000/tracker').replace(/\/+$/, '');
+const PROJECT_ID = process.env.PROJECT_ID ?? 'sample-pushes';
 
-/** [workdays ago, repo, git remote, branch, commits: [time, message, files changed]]. Today's times are minutes before now. */
+/** [workdays ago, repo, branch, commits: [time, message, files changed]]. Today's times are minutes before now. */
 const SAMPLE = [
-  [2, 'intt-portal', INTT_PORTAL, 'development', [
+  [2, 'intt-portal', 'development', [
     ['09:40', 'feat(dashboard): add order status summary cards', 4],
     ['11:15', 'feat(dashboard): filter orders by region', 3],
     ['16:50', 'fix(dashboard): chart legend overlaps on small screens', 1]
   ]],
-  [1, 'intt-portal', INTT_PORTAL, 'feature/user-management', [
+  [1, 'intt-portal', 'feature/user-management', [
     ['10:05', 'feat(users): user list with search and paging', 5],
     ['14:30', 'feat(users): role assignment dialog', 3],
     ['17:20', 'test(users): cover role assignment', 2]
   ]],
-  [1, 'intt-portal', INTT_PORTAL, 'preprod', [
+  [1, 'intt-portal', 'preprod', [
     ['15:45', 'fix(build): update preprod environment variables', 1]
   ]],
-  [0, 'intt-portal', INTT_PORTAL, 'feature/user-management', [
+  [0, 'intt-portal', 'feature/user-management', [
     [-95, 'fix(users): keep filters when going back to the list', 2],
     [-40, 'refactor(users): move API calls into UserService', 4]
   ]],
-  [0, 'auto-scrum', '', 'feature/sample-data', [
+  [0, 'auto-scrum', 'feature/sample-data', [
     [-15, 'chore: sample pushes for the portal demo', 1]
   ]]
 ];
@@ -68,29 +69,41 @@ function commitTime(day, time) {
 }
 
 const sha = (...parts) => createHash('sha1').update(['auto-scrum-sample', email, ...parts].join('|')).digest('hex');
-const headers = { 'Content-Type': 'application/json', ...(process.env.API_TOKEN ? { Authorization: `Bearer ${process.env.API_TOKEN}` } : {}) };
+/** The extension's event id: SHA-256 of the JSON array [projectId, commit hash]. */
+const eventId = hash => createHash('sha256').update(JSON.stringify([PROJECT_ID, hash])).digest('hex');
 
 let failed = false;
-for (const [ago, repo, remoteUrl, branch, commits] of SAMPLE) {
+for (const [ago, repo, branch, commits] of SAMPLE) {
   const day = workdaysAgo(ago);
-  const pushed = commits.map(([time, message, filesChanged]) => {
-    const at = commitTime(day, time);
-    return { sha: sha(at.toDateString(), repo, branch, message), authorEmail: email, authorName: name, message, timestamp: at.toISOString(), filesChanged };
-  });
-  const body = { pusher: { name, email }, repo, remoteUrl, branch, pushedAt: pushed.at(-1).timestamp, commits: pushed, client: 'sample-pushes' };
   const label = `${day.toDateString().slice(0, 10)}  ${repo}/${branch}`.padEnd(50);
+  let saved = 0;
   try {
-    const response = await fetch(`${API_URL}/pushes`, { method: 'POST', headers, body: JSON.stringify(body) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(`${response.status} ${result.detail ?? response.statusText}`);
-    console.log(`${label} ${result.accepted} new, ${result.duplicates} already there`);
+    for (const [time, message, files] of commits) {
+      const at = commitTime(day, time).toISOString();
+      const hash = sha(new Date(at).toDateString(), repo, branch, message);
+      const event = {
+        schemaVersion: 1,
+        id: eventId(hash),
+        type: 'commit.created',
+        occurredAt: at,
+        projectId: PROJECT_ID,
+        repository: repo,
+        branch: `origin/${branch}`,
+        commit: { hash, message, author: { name, email }, authoredAt: at, committedAt: at, stats: { files, insertions: 0, deletions: 0 } }
+      };
+      const response = await fetch(TRACKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': event.id }, body: JSON.stringify(event) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`${response.status} ${result.message ?? response.statusText}`);
+      saved++;
+    }
+    console.log(`${label} ${saved} commit(s) saved`);
   } catch (error) {
     failed = true;
     console.error(`${label} failed: ${error.cause?.code ?? error.message}`);
   }
 }
 if (failed) {
-  console.error(`\nCouldn't send everything to ${API_URL}. Is the API running? (401 = set API_TOKEN)`);
+  console.error(`\nCouldn't send everything to ${TRACKER_URL}. Is the NestJS backend (and MySQL) running?`);
   process.exit(1);
 }
 console.log(`\nDone: pushes from ${name} <${email}>. Open the portal's My Standup page.`);

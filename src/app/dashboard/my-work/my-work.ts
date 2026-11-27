@@ -5,17 +5,18 @@ import { BranchWork } from '../../shared/models/standup.models';
 import { daysAgo } from '../../shared/utils/workday';
 import { BranchCardComponent } from '../branch-card/branch-card';
 import { PushTimelineComponent } from '../push-timeline/push-timeline';
+import { PushTrailComponent } from '../push-trail/push-trail';
 import { WorkDialogComponent } from '../work-dialog/work-dialog';
 
 /** Branches not pushed for longer than this hide behind "Show older". */
 const RECENT_DAYS = 14;
 
-/** My Work panel: the branches I pushed to, as cards or as a timeline, with commit details on click. */
+/** My Work panel: what I pushed, as branch cards, as a timeline (swimlanes) or as a trail (day by day), with commit details on click. */
 @Component({
   selector: 'app-my-work',
   templateUrl: './my-work.html',
   styleUrl: './my-work.scss',
-  imports: [BranchCardComponent, PushTimelineComponent, WorkDialogComponent],
+  imports: [BranchCardComponent, PushTimelineComponent, PushTrailComponent, WorkDialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MyWorkComponent {
@@ -23,7 +24,7 @@ export class MyWorkComponent {
   protected readonly pushFeed = inject(PushFeedService);
 
   protected readonly recentDays = RECENT_DAYS;
-  protected readonly view = signal<'branches' | 'timeline'>('branches');
+  protected readonly view = signal<'branches' | 'timeline' | 'trail'>('branches');
   /** null = all repos. */
   protected readonly repo = signal<string | null>(null);
   protected readonly showOlder = signal(false);
@@ -33,10 +34,17 @@ export class MyWorkComponent {
   private readonly recent = computed(() => this.branches().filter(b => daysAgo(b.lastPush) <= RECENT_DAYS));
   protected readonly olderCount = computed(() => this.branches().length - this.recent().length);
   protected readonly shown = computed(() => (this.showOlder() ? this.branches() : this.recent()));
+  /** The trail's days, for the chosen repo. */
+  protected readonly trail = computed(() => {
+    const repo = this.repo();
+    return this.standup.myPushDays()
+      .map(day => ({ date: day.date, commits: repo ? day.commits.filter(c => c.repo === repo) : day.commits }))
+      .filter(day => day.commits.length);
+  });
 
   private readonly dialog = viewChild.required(WorkDialogComponent);
 
-  protected openBranch(branch: BranchWork): void {
+  protected openBranch(branch: Pick<BranchWork, 'repo' | 'branch'>): void {
     this.dialog().open(branch.repo, branch.branch);
   }
 }
