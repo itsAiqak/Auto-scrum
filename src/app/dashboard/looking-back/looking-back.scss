@@ -2,6 +2,8 @@
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @container (max-width: 480px) { .stats { grid-template-columns: 1fr; } }
+// Half-width panel: icon above the text, so the text gets the box's whole width.
+@container (min-width: 481px) and (max-width: 680px) { .stat { flex-direction: column; text-align: center; gap: 8px; } }
 .stat { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 20px; background: var(--surface-soft); border: 1px solid var(--border); }
 .stat b { display: block; font-size: 22px; font-weight: 800; line-height: 1.1; }
 .stat small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.3; }
