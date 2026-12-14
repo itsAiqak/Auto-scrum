@@ -43,7 +43,7 @@
       }
 
       <div class="note-grid">
-        <app-standup-note-card title="Yesterday" accent="tertiary" icon="bi-clock-history" [meta]="yesterday().meta" [groups]="yesterday().groups" [total]="yesterday().count" [chips]="yesterday().chips"
+        <app-standup-note-card title="Yesterday" accent="tertiary" icon="bi-clock-history" [meta]="yesterday().meta" [groups]="yesterday().groups" [total]="yesterday().count" [chips]="yesterday().chips" [links]="yesterday().links"
           emptyText="No commits pushed. Add what you worked on." (add)="edit('notes')" (edit)="edit('notes')" />
         <app-standup-note-card title="Today" accent="blue" icon="bi-list-check" [meta]="today().meta" [items]="today().items" [chips]="today().chips" [aiNote]="today().aiNote"
           emptyText="Nothing planned yet. Tap + to add." [actionLabel]="suggestionLabel()" [actionBusy]="planning()" (action)="useSuggestions()" (add)="edit('today')" (edit)="edit('today')" />

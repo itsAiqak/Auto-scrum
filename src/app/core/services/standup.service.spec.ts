@@ -57,7 +57,7 @@ describe('StandupService', () => {
     TestBed.inject(PushFeedService).connected.set(true);
     expect(service.mySuggestions()).toEqual([]); // AI still writing: nothing rather than dummy ones
     TestBed.inject(RecapService).recap.set({
-      date: service.myStandup().yesterdayDate, completedWork: [], blockers: [], todayFocus: '', suggestions: ['Open the PR'], source: 'llm'
+      date: service.myStandup().yesterdayDate, completedWork: [], blockers: [], todayFocus: '', suggestions: ['Open the PR'], tickets: [], source: 'llm'
     });
     expect(service.mySuggestions()).toEqual([{ text: 'Open the PR', source: 'ai' }]);
   });

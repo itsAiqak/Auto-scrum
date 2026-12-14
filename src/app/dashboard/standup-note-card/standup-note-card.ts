@@ -10,6 +10,9 @@ export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
  */
 export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string };
 
+/** A chip that opens a page, e.g. a Jira ticket. `done` shows it in the "done" colour. */
+export type NoteLink = { label: string; url: string; title?: string; done?: boolean };
+
 const MAX_VISIBLE = 3;
 
 @Component({
@@ -28,6 +31,7 @@ export class StandupNoteCardComponent {
   readonly groups = input<NoteGroup[]>([]);
   readonly emptyText = input('Nothing yet');
   readonly chips = input<string[]>([]);
+  readonly links = input<NoteLink[]>([]);
   /** Bootstrap icon shown large and faint in the corner, e.g. "bi-clock-history". */
   readonly icon = input("bi-card-text");
   /** Optional one-click button shown while the card is empty (e.g. "Use 3 suggestions"). */

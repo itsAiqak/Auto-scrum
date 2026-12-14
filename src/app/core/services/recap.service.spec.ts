@@ -4,10 +4,11 @@ import { RecapService } from './recap.service';
 
 const recap = (overrides: Partial<DailyRecap> = {}): DailyRecap => ({
   date: '2026-12-14',
-  completedWork: [{ title: 'Built the timer', description: '', project: 'app', filesChanged: 3, completedAt: '2026-12-14T03:40:00Z', commits: ['a'] }],
+  completedWork: [{ title: 'Built the timer', description: '', project: 'app', filesChanged: 3, completedAt: '2026-12-14T03:40:00Z', commits: ['a'], tickets: ['ABC-1'] }],
   blockers: ['Design sign-off'],
   todayFocus: 'Finish the timer',
   suggestions: ['Open the PR'],
+  tickets: [{ key: 'ABC-1', summary: 'Timer', status: 'In Progress', statusCategory: 'indeterminate', url: 'https://acme.atlassian.net/browse/ABC-1' }],
   source: 'llm',
   ...overrides
 });
@@ -27,6 +28,7 @@ describe('RecapService', () => {
     expect(merged.completedWork.length).toBe(2);
     expect(merged.suggestions).toEqual(['Open the PR', 'Reply on review']);
     expect(merged.blockers).toEqual(['Design sign-off']);
+    expect(merged.tickets.map(t => t.key)).toEqual(['ABC-1']); // named from both emails, listed once
     expect(merged.todayFocus).toBe('Finish the timer');
     expect(merged.source).toBe('llm');
     expect(service.status()).toBe('ready');

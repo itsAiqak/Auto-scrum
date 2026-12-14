@@ -10,6 +10,7 @@ export function mergeRecaps(date: string, recaps: DailyRecap[]): DailyRecap {
     blockers: [...new Set(recaps.flatMap(r => r.blockers))],
     todayFocus: recaps.map(r => r.todayFocus).find(Boolean) ?? '',
     suggestions: [...new Set(recaps.flatMap(r => r.suggestions))],
+    tickets: [...new Map(recaps.flatMap(r => r.tickets ?? []).map(t => [t.key, t])).values()],
     source: recaps.some(r => r.source === 'llm') ? 'llm' : recaps.some(r => r.source === 'fallback') ? 'fallback' : 'empty'
   };
 }

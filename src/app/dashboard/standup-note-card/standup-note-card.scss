@@ -58,6 +58,9 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .action-btn.busy .bi { animation: ai-pulse 1s ease-in-out infinite; }
 @keyframes ai-pulse { 50% { opacity: .35; transform: scale(.8) rotate(-12deg); } }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip.link { background: var(--primary-soft); color: var(--primary); box-shadow: none; text-decoration: none; }
+.chip.link:hover { background: var(--primary); color: #fff; }
+.chip.link.done { background: var(--tertiary-soft); color: var(--tertiary); }
 .chip { background: var(--surface-soft); color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--radius-pill); padding: 3px 10px; font-size: 11px; font-weight: 700; }
 
 .card-footer { margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; }

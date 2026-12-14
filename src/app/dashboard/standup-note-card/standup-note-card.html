@@ -36,8 +36,13 @@
     }
   }
 
-  @if (chips().length) {
-    <div class="chip-row">@for (chip of chips(); track chip) { <span class="chip">{{ chip }}</span> }</div>
+  @if (chips().length || links().length) {
+    <div class="chip-row">
+      @for (link of links(); track link.url) {
+        <a class="chip link" [class.done]="link.done" [href]="link.url" target="_blank" rel="noopener" [title]="link.title ?? link.label"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> {{ link.label }}</a>
+      }
+      @for (chip of chips(); track chip) { <span class="chip">{{ chip }}</span> }
+    </div>
   }
 
   <footer class="card-footer">

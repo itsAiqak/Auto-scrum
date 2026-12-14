@@ -5,7 +5,7 @@ import { SidebarComponent } from '../layout/sidebar/sidebar';
 import { TopbarComponent } from '../layout/topbar/topbar';
 import { PlanList, StandupService, summarizeCommit } from '../core/services/standup.service';
 import { ScrumSessionService } from '../core/services/scrum-session.service';
-import { NoteGroup, StandupNoteCardComponent } from './standup-note-card/standup-note-card';
+import { NoteGroup, NoteLink, StandupNoteCardComponent } from './standup-note-card/standup-note-card';
 import { MyWorkComponent } from './my-work/my-work';
 import { EditDialogComponent } from './edit-dialog/edit-dialog';
 import { ScrumDialogComponent } from './scrum-dialog/scrum-dialog';
@@ -41,7 +41,7 @@ export class DashboardComponent {
     const ai: NoteGroup[] = !yesterday.length ? []
       : status === 'loading' ? [{ title: 'AI summary', items: [], ai: true, status: 'The AI is summarising your commits…' }]
       : status === 'unavailable' ? [{ title: 'AI summary', items: [], ai: true, status: 'AI summary unavailable right now. Your commits are below.' }]
-      : work.length ? [{ title: 'AI summary', items: work.map(w => w.title), details: work.map(w => w.description), ai: true }]
+      : work.length ? [{ title: 'AI summary', items: work.map(w => [...w.tickets, w.title].join(' · ')), details: work.map(w => w.description), ai: true }]
       : [];
     const commits = yesterday.reduce((total, work) => total + work.commits.length, 0);
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
@@ -55,7 +55,9 @@ export class DashboardComponent {
       ],
       count: commits + notes.length,
       meta: `${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}`,
-      chips: [...planChip, ...new Set(yesterday.map(work => work.repo))]
+      chips: [...planChip, ...new Set(yesterday.map(work => work.repo))],
+      // Jira tickets the work names, opening in Jira.
+      links: (recap?.tickets ?? []).map((t): NoteLink => ({ label: `${t.key} · ${t.status}`, url: t.url, title: t.summary, done: t.statusCategory === 'done' }))
     };
   });
 

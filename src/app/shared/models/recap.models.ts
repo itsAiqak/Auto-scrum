@@ -9,6 +9,18 @@ export type CompletedWork = {
   completedAt: string | null;
   /** Commit shas it covers. */
   commits: string[];
+  /** Keys of the Jira tickets its commits name (see DailyRecap.tickets). */
+  tickets: string[];
+};
+
+/** A Jira ticket named in the day's commits, branches or notes. */
+export type JiraTicket = {
+  key: string;
+  summary: string;
+  status: string;
+  /** 'new' (to do), 'indeterminate' (in progress) or 'done'. */
+  statusCategory: string;
+  url: string;
 };
 
 /** GET /recap: an AI summary of one person's day. 'fallback' = the LLM was down, so items are raw commit messages. */
@@ -19,5 +31,7 @@ export type DailyRecap = {
   blockers: string[];
   todayFocus: string;
   suggestions: string[];
+  /** Empty until the backend has Jira set up. */
+  tickets: JiraTicket[];
   source: 'llm' | 'fallback' | 'empty';
 };
