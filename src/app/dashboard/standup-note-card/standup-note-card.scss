@@ -18,9 +18,13 @@
   flex-direction: column;
   position: relative;
   overflow: hidden;
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
+// Subtle on purpose: a small lift, no tilt (tall cards tilted over the header).
+.note-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: color-mix(in srgb, var(--primary) 25%, var(--border)); }
+.note-card:hover .watermark { opacity: .05; }
 // Big faint icon in the corner so short cards do not look empty.
-.watermark { position: absolute; right: -14px; bottom: 34px; font-size: 130px; line-height: 1; color: var(--text); opacity: .035; pointer-events: none; transform: rotate(-12deg); }
+.watermark { position: absolute; right: -14px; bottom: 34px; font-size: 130px; line-height: 1; color: var(--text); opacity: .035; pointer-events: none; transform: rotate(-12deg); transition: opacity .25s ease; }
 
 // Tinted header strip that runs edge to edge.
 .card-head { display: flex; align-items: center; gap: 14px; margin: -18px -18px 16px; padding: 16px 18px; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
@@ -66,4 +70,5 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
   .action-btn.busy .bi { animation: none; }
+  .note-card, .note-card:hover { transition: none; transform: none; }
 }

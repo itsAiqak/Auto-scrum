@@ -56,7 +56,7 @@ Outside `src/` (not part of the Angular build):
 Headless Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe --headless=new --screenshot=...`) works for static shots. For clicks and hover, drive it over CDP with a small Node script (Node 24 has a global `WebSocket`). Headless has a ~500px minimum width, so a 400px shot looks cut off even when the layout is fine.
 
 ## Status (keep this updated)
-**Removed (user, 2026-12-14):** the mouse-follow tilt on My Standup cards (`appTilt`): tall cards swung over the header. Don't bring it back.
+**Removed (user, 2026-12-14):** the mouse-follow tilt on My Standup cards (`appTilt`): tall cards swung over the header. Don't bring it back; the cards now only lift 2px with a stronger shadow and a faint blue border on hover.
 **Done:** team board, My Standup dashboard, edit dialog, Start Scrum dialog, restyle to the white/blue design base, full-width layout.
 - **Carry over yesterday's plan:** `Standup.planReview` checks the previous plan against commits (`matchesCommits()` keyword match). The owner can correct it (`setPlanReviewDone`) in the Yesterday edit dialog. `mySuggestions` returns `Suggestion[]`, with unfinished items first (source 'carried', "carried over" tag). Shown as a "Plan x/y done" chip, as "Planned but not finished" in the scrum view, and on board cards.
 - **Team scrum mode:** `standup/team-scrum-dialog` ("Start Team Scrum" on /standup). One member at a time, Next/Prev + arrow keys, per-person timer, shuffle, and a summary (times + blockers).
