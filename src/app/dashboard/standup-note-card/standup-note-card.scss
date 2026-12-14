@@ -28,7 +28,7 @@
 
 // Tinted header strip that runs edge to edge.
 .card-head { display: flex; align-items: center; gap: 14px; margin: -18px -18px 16px; padding: 16px 18px; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
-.item-list, .group-title, .chip-row, .card-footer, .empty, .more, .action-btn { position: relative; }
+.item-list, .group-title, .chip-row, .more-details, .card-footer, .empty, .more, .action-btn { position: relative; }
 .ring { --ring-color: var(--accent); width: 58px; height: 58px; flex-basis: 58px; }
 .ring > span { font-size: 15px; }
 h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
@@ -45,7 +45,12 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .group-title.ai { color: var(--primary); display: flex; align-items: center; gap: 4px; }
 .group-title.ai .ai-tag { margin-left: 2px; }
 .item-list.ai li::before { background: var(--primary); }
-.detail { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+// The raw work behind the AI summary, folded: one line per item (the full text is its tooltip).
+.more-details { position: relative; margin-top: 14px; }
+.more-details > summary { width: fit-content; cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 800; }
+.more-details > summary:hover { text-decoration: underline; }
+.more-details .item-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-status { position: relative; margin: 0; color: var(--muted); font-size: 12px; font-style: italic; }
 .ai-note { position: relative; margin: 0 0 12px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--primary-soft); color: var(--text); font-size: 12px; line-height: 1.4; }
 .ai-note > .bi { color: var(--primary); }

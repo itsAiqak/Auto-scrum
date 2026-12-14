@@ -59,18 +59,24 @@ export class DashboardComponent {
     const commits = yesterday.reduce((total, work) => total + work.commits.length, 0);
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
     const planChip = planReview.length ? [`Plan ${planReview.filter(item => item.done).length}/${planReview.length} done`] : [];
+    // Once the AI summary covers them, the commits and Jira moves fold under a toggle: listed twice, the card ran off the page.
+    const folded = work.length > 0 && (commits > 0 || moved.length > 0);
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     return {
       // The AI summary, then every commit under its branch, then what the coder added by hand.
       groups: [
         ...ai,
-        ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)) })),
+        ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)), more: folded })),
         // The first few only: a busy Jira day would push everything else off the card (the link chips list them all).
-        ...(moved.length ? [{ title: 'Moved in Jira', items: [...moved.slice(0, MOVED_SHOWN).map(t => `${t.key} ${t.summary} → ${t.status}`), ...(moved.length > MOVED_SHOWN ? [`+${moved.length - MOVED_SHOWN} more`] : [])] }] : []),
+        // Folded, the link chips alone list them.
+        ...(moved.length && !folded ? [{ title: 'Moved in Jira', items: [...moved.slice(0, MOVED_SHOWN).map(t => `${t.key} ${t.summary} → ${t.status}`), ...(moved.length > MOVED_SHOWN ? [`+${moved.length - MOVED_SHOWN} more`] : [])] }] : []),
         ...(notes.length ? [{ title: 'Added by you', items: notes }] : [])
       ],
+      moreLabel: folded ? `Show the ${[...(commits ? [plural(commits, 'commit', 'commits')] : []), ...(moved.length ? [plural(moved.length, 'Jira move', 'Jira moves')] : [])].join(' and ')}` : '',
       count: commits + moved.length + notes.length + (commits || moved.length ? 0 : work.length),
       meta: `${formatDate(this.mine().yesterdayDate, 'EEE d MMM', 'en-US')} · ${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}${moved.length ? ` · ${moved.length} moved in Jira` : ''}`,
-      chips: [...planChip, ...new Set(yesterday.map(work => work.repo))],
+      // Repos aren't chips: each commit group's heading names its repo.
+      chips: planChip,
       // Jira tickets the work names, opening in Jira.
       links: (recap?.tickets ?? []).map((t): NoteLink => ({ label: `${t.key} · ${t.status}`, url: t.url, title: t.summary, done: t.statusCategory === 'done' }))
     };
