@@ -18,6 +18,8 @@ const MAX_VISIBLE = 3;
   selector: 'app-standup-note-card',
   templateUrl: './standup-note-card.html',
   styleUrl: './standup-note-card.scss',
+  // The `title` input would also stay on the element as an HTML title: a "Yesterday" tooltip over the whole card.
+  host: { '[attr.title]': 'null' },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StandupNoteCardComponent {
