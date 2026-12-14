@@ -4,6 +4,7 @@ import { TopbarComponent } from '../layout/topbar/topbar';
 import { StandupService } from '../core/services/standup.service';
 import { JiraTicket } from '../shared/models/recap.models';
 import { JIRA_API_URL } from '../core/api';
+import { ticketItem } from '../shared/utils/ticket-text';
 
 /** 'off': the backend has no Jira token. 'error': the backend or Jira can't be reached. */
 type TasksState = 'loading' | 'ready' | 'off' | 'error';
@@ -29,7 +30,7 @@ export class TasksComponent {
 
   /** Puts the ticket in today's plan as "KEY summary", tagged Jira (saved through PUT /plans). */
   protected addToToday(ticket: JiraTicket): void {
-    this.standup.addItem('today', `${ticket.key} ${ticket.summary}`, 'jira');
+    this.standup.addItem('today', ticketItem(ticket), 'jira');
   }
 
   protected async load(): Promise<void> {

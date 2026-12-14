@@ -22,7 +22,9 @@
     <ul class="item-list">
       @for (item of visibleItems(); track $index) { <li>{{ item }}</li> }
     </ul>
-    @if (hiddenCount()) { <p class="more">+{{ hiddenCount() }} more</p> }
+    @if (hiddenCount()) {
+      <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? 'Show less' : '+' + hiddenCount() + ' more' }}</button>
+    }
   } @else {
     <p class="empty">{{ emptyText() }}</p>
     @if (actionLabel()) {

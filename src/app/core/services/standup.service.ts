@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSource, PushDay, Standup, Suggestion, WorkItem } from '../../shared/models/standup.models';
 import { addWorkdays, nextStandupDay } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
+import { ticketItem } from '../../shared/utils/ticket-text';
 import { MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
 import { PushFeedService } from './push-feed.service';
 import { RecapService } from './recap.service';
@@ -142,7 +143,7 @@ export class StandupService {
     const carried = standup.planReview.filter(item => !item.done).map((item): Suggestion => ({ text: item.text, source: 'carried' }));
     const jiraId = this.members().find(m => m.id === this.me.id)?.jiraId;
     const inProgress = jiraId ? (this.jiraTeam.person(this.latestDate, jiraId)?.inProgress ?? []) : [];
-    const tickets = inProgress.slice(0, JIRA_TODAY_ITEMS).map((t): Suggestion => ({ text: `${t.key} ${t.summary}`, source: 'jira' }));
+    const tickets = inProgress.slice(0, JIRA_TODAY_ITEMS).map((t): Suggestion => ({ text: ticketItem(t), source: 'jira' }));
     const recap = this.myRecap();
     // The dummy git ideas only while the backend can't be reached, so they never pass for real ones.
     const ideas: Suggestion[] = recap
@@ -378,7 +379,7 @@ export class StandupService {
       yesterday: groupByBranch(commits),
       planReview: reviewPlan(previousPlan, commits),
       notes: plan?.notes ?? [],
-      today: plan?.today ?? inProgress.slice(0, JIRA_TODAY_ITEMS).map(t => ({ text: `${t.key} ${t.summary}`, source: 'jira' as const })),
+      today: plan?.today ?? inProgress.slice(0, JIRA_TODAY_ITEMS).map(t => ({ text: ticketItem(t), source: 'jira' as const })),
       blockers: plan?.blockers ?? (fromJira ? jira.flagged.map(t => `${t.key} ${t.summary} (flagged in Jira)`) : []),
       previousBlockers: previousPlan?.blockers ?? [],
       resolvedBlockers: plan?.resolvedBlockers ?? [],

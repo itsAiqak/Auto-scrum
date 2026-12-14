@@ -12,6 +12,7 @@ import { ScrumDialogComponent } from './scrum-dialog/scrum-dialog';
 import { LookingBackComponent } from './looking-back/looking-back';
 import { standupToText } from '../shared/utils/standup-text';
 import { toIsoDate } from '../shared/utils/workday';
+import { shortenStory } from '../shared/utils/ticket-text';
 
 /** Jira tickets listed on the Yesterday card; the rest is a "+N more" line. */
 const MOVED_SHOWN = 4;
@@ -89,7 +90,8 @@ export class DashboardComponent {
     const carried = today.filter(item => item.source === 'carried').length;
     const fromJira = today.filter(item => item.source === 'jira').length;
     return {
-      items: today.map(item => item.text),
+      // Jira items saved before stories were shortened read short too.
+      items: today.map(item => (item.source === 'jira' ? shortenStory(item.text) : item.text)),
       meta: `${today.length} ${today.length === 1 ? 'item' : 'items'}`,
       chips: [...(carried ? [`${carried} carried over`] : []), ...(fromJira ? [`${fromJira} from Jira`] : []), ...(fromAi ? [`${fromAi} from AI`] : []), ...(fromGit ? [`${fromGit} from git`] : [])],
       // The AI's one-line focus for today, while nothing is planned yet.

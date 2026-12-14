@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
 export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
@@ -57,6 +57,8 @@ export class StandupNoteCardComponent {
   );
   protected readonly shownGroups = computed(() => this.groups().filter(group => !group.more));
   protected readonly moreGroups = computed(() => this.groups().filter(group => group.more));
-  protected readonly visibleItems = computed(() => this.items().slice(0, MAX_VISIBLE));
+  /** "+N more" was clicked: every item shows. */
+  protected readonly expanded = signal(false);
+  protected readonly visibleItems = computed(() => (this.expanded() ? this.items() : this.items().slice(0, MAX_VISIBLE)));
   protected readonly hiddenCount = computed(() => Math.max(0, this.items().length - MAX_VISIBLE));
 }

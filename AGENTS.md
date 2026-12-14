@@ -84,3 +84,4 @@ Headless Edge (`C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe --h
 **Suggested next:** whatever the backend adds (login, members, plans, a commit list): follow it then. Until then: roles, member detail page, blocker @mentions.
 
 **Later ideas:** standup reminder, Jira ticket chips from commit messages, copy to Slack, member detail page, blocker follow-up, weekly recap, password reset, Microsoft 365 sign-in, AI commit summaries.
+- **Jira plan items are short (user, 2026-12-14):** a ticket becomes a Today item via `ticketItem` (`shared/utils/ticket-text.ts`): "KEY summary", and a user story ("As a …, I want to X, so that …") keeps only X, so it reads out quickly. The Today card also shortens older saved `jira` items on display (`shortenStory`). The note card's "+N more" is a button that shows every item ("Show less" folds them back). Looking Back says "None yet" instead of "0/0" before any plan is saved.
