@@ -22,6 +22,6 @@ export class SettingsComponent {
 
   protected setTime(event: Event): void {
     const value = (event.target as HTMLInputElement).value;
-    if (value) this.standup.standupTime.set(value);
+    if (value) this.standup.setStandupTime(value);
   }
 }

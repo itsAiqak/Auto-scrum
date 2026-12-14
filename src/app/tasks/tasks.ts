@@ -27,9 +27,9 @@ export class TasksComponent {
     void this.load();
   }
 
-  /** Puts the ticket in today's plan as "KEY summary", like any typed item (saved through PUT /plans). */
+  /** Puts the ticket in today's plan as "KEY summary", tagged Jira (saved through PUT /plans). */
   protected addToToday(ticket: JiraTicket): void {
-    this.standup.addItem('today', `${ticket.key} ${ticket.summary}`);
+    this.standup.addItem('today', `${ticket.key} ${ticket.summary}`, 'jira');
   }
 
   protected async load(): Promise<void> {

@@ -44,6 +44,7 @@
               @if (item.source === 'suggested') { <span class="tag">from git</span> }
               @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
               @if (item.source === 'carried') { <span class="tag carried">carried over</span> }
+              @if (item.source === 'jira') { <span class="tag">Jira</span> }
             </span>
             <button class="remove" (click)="standup.removeItem(list(), $index)" aria-label="Remove"><i class="bi bi-trash3" aria-hidden="true"></i></button>
           </li>

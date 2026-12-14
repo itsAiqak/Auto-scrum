@@ -1,7 +1,7 @@
 <div class="shell">
   <app-sidebar />
   <main class="workspace">
-    <app-topbar subtitle="Yesterday from your commits, today from your plan">
+    <app-topbar [subtitle]="subtitle">
       <!-- No Submit button for now: Finish in the scrum dialog records the standup. -->
       <button class="theme-toggle" role="switch" [attr.aria-checked]="dark()" aria-label="Dark mode" [title]="dark() ? 'Switch to light mode' : 'Switch to dark mode'" (click)="toggleTheme()">
         <i class="bi bi-sun-fill" aria-hidden="true"></i><i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
@@ -47,7 +47,7 @@
 
       <div class="note-grid">
         <app-standup-note-card title="Yesterday" accent="tertiary" icon="bi-clock-history" [meta]="yesterday().meta" [groups]="yesterday().groups" [total]="yesterday().count" [chips]="yesterday().chips" [links]="yesterday().links"
-          emptyText="No commits pushed. Add what you worked on." (add)="edit('notes')" (edit)="edit('notes')" />
+          [emptyText]="preparingNext ? 'Nothing pushed or moved in Jira yet today. Add anything else you worked on.' : 'No commits pushed or Jira tickets moved. Add what you worked on.'" (add)="edit('notes')" (edit)="edit('notes')" />
         <app-standup-note-card title="Today" accent="blue" icon="bi-list-check" [meta]="today().meta" [items]="today().items" [chips]="today().chips" [aiNote]="today().aiNote"
           emptyText="Nothing planned yet. Tap + to add." [actionLabel]="suggestionLabel()" [actionBusy]="planning()" (action)="useSuggestions()" (add)="edit('today')" (edit)="edit('today')" />
         <app-standup-note-card title="Blockers" [icon]="blockers().items.length ? 'bi-sign-stop' : 'bi-shield-check'" [accent]="blockers().items.length ? 'red' : 'blue'" [meta]="blockers().meta" [items]="blockers().items" [chips]="blockers().chips"

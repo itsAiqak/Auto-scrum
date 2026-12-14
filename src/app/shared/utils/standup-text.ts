@@ -9,7 +9,7 @@ export function standupToText(standup: Standup, dateLabel: string): string {
     `*Standup: ${standup.member.name}, ${dateLabel}*`,
     '',
     '*Yesterday*',
-    ...bullets([...standup.yesterday.map(work => work.summary), ...standup.notes], 'Nothing recorded'),
+    ...bullets([...standup.yesterday.map(work => work.summary), ...(standup.jira?.moved ?? []).map(t => `${t.key} ${t.summary} → ${t.status}`), ...standup.notes], 'Nothing recorded'),
     ...(notFinished.length ? [`_Not finished:_ ${notFinished.join(', ')}`] : []),
     '',
     '*Today*',

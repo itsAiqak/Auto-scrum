@@ -11,6 +11,10 @@ import { EditDialogComponent } from './edit-dialog/edit-dialog';
 import { ScrumDialogComponent } from './scrum-dialog/scrum-dialog';
 import { LookingBackComponent } from './looking-back/looking-back';
 import { standupToText } from '../shared/utils/standup-text';
+import { toIsoDate } from '../shared/utils/workday';
+
+/** Jira tickets listed on the Yesterday card; the rest is a "+N more" line. */
+const MOVED_SHOWN = 4;
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
@@ -29,11 +33,18 @@ export class DashboardComponent {
   protected readonly live = inject(ScrumSessionService);
   protected readonly mine = this.standup.myStandup;
 
+  /** After today's standup: the page prepares the next one, and "Yesterday" is today's work so far. */
+  protected readonly preparingNext = this.standup.latestDate !== toIsoDate(new Date());
+  protected readonly subtitle = this.preparingNext
+    ? `Getting ready for ${formatDate(this.standup.latestDate, 'EEEE', 'en-US')}'s standup: "Yesterday" is your work ${this.standup.myStandup().yesterdayDate === toIsoDate(new Date()) ? 'today so far' : 'on ' + formatDate(this.standup.myStandup().yesterdayDate, 'EEE, d MMM', 'en-US')}`
+    : 'Yesterday from your commits and Jira, today from your plan';
+
   private readonly editDialog = viewChild.required(EditDialogComponent);
   private readonly scrumDialog = viewChild.required(ScrumDialogComponent);
 
   protected readonly yesterday = computed(() => {
-    const { yesterday, notes, planReview } = this.mine();
+    const { yesterday, notes, planReview, jira } = this.mine();
+    const moved = jira?.moved ?? [];
     // The AI's summary of the commits listed below it (and of my notes and Jira moves), or how far it got.
     // With no commits it shows only once ready: a day of meetings or reviews can still have one.
     const recap = this.standup.myRecap();
@@ -53,10 +64,12 @@ export class DashboardComponent {
       groups: [
         ...ai,
         ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)) })),
+        // The first few only: a busy Jira day would push everything else off the card (the link chips list them all).
+        ...(moved.length ? [{ title: 'Moved in Jira', items: [...moved.slice(0, MOVED_SHOWN).map(t => `${t.key} ${t.summary} → ${t.status}`), ...(moved.length > MOVED_SHOWN ? [`+${moved.length - MOVED_SHOWN} more`] : [])] }] : []),
         ...(notes.length ? [{ title: 'Added by you', items: notes }] : [])
       ],
-      count: commits + notes.length + (commits ? 0 : work.length),
-      meta: `${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}`,
+      count: commits + moved.length + notes.length + (commits || moved.length ? 0 : work.length),
+      meta: `${formatDate(this.mine().yesterdayDate, 'EEE d MMM', 'en-US')} · ${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}${moved.length ? ` · ${moved.length} moved in Jira` : ''}`,
       chips: [...planChip, ...new Set(yesterday.map(work => work.repo))],
       // Jira tickets the work names, opening in Jira.
       links: (recap?.tickets ?? []).map((t): NoteLink => ({ label: `${t.key} · ${t.status}`, url: t.url, title: t.summary, done: t.statusCategory === 'done' }))
@@ -68,10 +81,11 @@ export class DashboardComponent {
     const fromGit = today.filter(item => item.source === 'suggested').length;
     const fromAi = today.filter(item => item.source === 'ai').length;
     const carried = today.filter(item => item.source === 'carried').length;
+    const fromJira = today.filter(item => item.source === 'jira').length;
     return {
       items: today.map(item => item.text),
       meta: `${today.length} ${today.length === 1 ? 'item' : 'items'}`,
-      chips: [...(carried ? [`${carried} carried over`] : []), ...(fromAi ? [`${fromAi} from AI`] : []), ...(fromGit ? [`${fromGit} from git`] : [])],
+      chips: [...(carried ? [`${carried} carried over`] : []), ...(fromJira ? [`${fromJira} from Jira`] : []), ...(fromAi ? [`${fromAi} from AI`] : []), ...(fromGit ? [`${fromGit} from git`] : [])],
       // The AI's one-line focus for today, while nothing is planned yet.
       aiNote: today.length ? '' : (this.standup.myRecap()?.source === 'llm' ? this.standup.myRecap()!.todayFocus : '')
     };

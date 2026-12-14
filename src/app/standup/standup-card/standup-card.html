@@ -67,7 +67,7 @@
             @if (item.source === 'suggested') { <span class="tag" title="Suggested from git activity">from git</span> }
             @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
             @if (item.source === 'carried') { <span class="tag carried" title="Not finished yesterday">carried over</span> }
-            @if (item.source === 'jira') { <span class="tag jira" title="In progress in Jira: no plan written in AutoScrum yet">Jira</span> }
+            @if (item.source === 'jira') { <span class="tag jira" title="A Jira ticket: from their plan, or in progress in Jira while they have no plan">Jira</span> }
           </li>
         }
       </ul>

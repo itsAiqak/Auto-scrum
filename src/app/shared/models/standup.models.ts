@@ -32,7 +32,7 @@ export type Commit = {
 };
 
 /** manual = typed, suggested = from git activity, carried = unfinished item from the previous plan. */
-/** 'suggested' = from git (dummy data only for now), 'ai' = from the local AI (GET /recap), 'jira' = a ticket in progress in Jira (team board only). */
+/** 'suggested' = from git (dummy data only for now), 'ai' = from the local AI (GET /recap), 'jira' = a Jira ticket (from Tasks or a suggestion, or a teammate's in-progress ticket while they have no plan). */
 export type PlanSource = 'suggested' | 'manual' | 'carried' | 'ai' | 'jira';
 
 export type PlanItem = {

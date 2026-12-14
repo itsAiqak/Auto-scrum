@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSource, PushDay, Standup, Suggestion, WorkItem } from '../../shared/models/standup.models';
-import { addWorkdays, latestWorkday } from '../../shared/utils/workday';
+import { addWorkdays, nextStandupDay } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
 import { MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
 import { PushFeedService } from './push-feed.service';
@@ -12,6 +12,9 @@ export const ALL_TEAMS = 'All';
 
 /** localStorage key of who `me` is, picked in the sidebar. */
 const ME_KEY = 'autoscrum.me';
+/** localStorage key of the standup time, set in Settings. */
+const TIME_KEY = 'autoscrum.standupTime';
+const savedStandupTime = () => globalThis.localStorage?.getItem(TIME_KEY) || '09:30';
 
 export type PlanList = 'notes' | 'today' | 'blockers';
 
@@ -23,7 +26,8 @@ export const LOOKING_BACK_WORKDAYS = 10;
 
 @Injectable({ providedIn: 'root' })
 export class StandupService {
-  readonly latestDate = latestWorkday();
+  /** The standup being prepared: today's until an hour after it starts, then the next workday's (fixed for the page's life). */
+  readonly latestDate = nextStandupDay(new Date(), savedStandupTime());
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
   // No login: `me` is picked in the sidebar. The team is the Jira project's open sprint (JiraTeamService), or the
@@ -129,27 +133,36 @@ export class StandupService {
 
   // ---- My standup (dashboard) ----
 
-  readonly myStandup = computed(() => this.buildStandup(this.me, this.latestDate));
+  /** Me as the board has me: with my Jira account once the team comes from Jira. */
+  readonly myStandup = computed(() => this.buildStandup(this.members().find(m => m.id === this.me.id) ?? this.me, this.latestDate));
 
-  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then the AI's. */
+  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then my Jira tickets in progress, then the AI's. */
   readonly mySuggestions = computed<Suggestion[]>(() => {
     const standup = this.myStandup();
     const carried = standup.planReview.filter(item => !item.done).map((item): Suggestion => ({ text: item.text, source: 'carried' }));
+    const jiraId = this.members().find(m => m.id === this.me.id)?.jiraId;
+    const inProgress = jiraId ? (this.jiraTeam.person(this.latestDate, jiraId)?.inProgress ?? []) : [];
+    const tickets = inProgress.slice(0, JIRA_TODAY_ITEMS).map((t): Suggestion => ({ text: `${t.key} ${t.summary}`, source: 'jira' }));
     const recap = this.myRecap();
     // The dummy git ideas only while the backend can't be reached, so they never pass for real ones.
     const ideas: Suggestion[] = recap
       ? recap.suggestions.map(text => ({ text, source: 'ai' }))
       : this.pushFeed.connected() ? [] : (MOCK_SUGGESTIONS[this.me.id] ?? []).map(text => ({ text, source: 'suggested' }));
     const taken = new Set(standup.today.map(item => item.text));
-    return [...carried, ...ideas].filter(suggestion => {
+    return [...carried, ...tickets, ...ideas].filter(suggestion => {
       if (taken.has(suggestion.text)) return false;
       taken.add(suggestion.text);
       return true;
     });
   });
 
-  /** Start time of the daily standup, 'HH:mm' (editable in Settings). */
-  readonly standupTime = signal('09:30');
+  /** Start time of the daily standup, 'HH:mm' (Settings, remembered in this browser). */
+  readonly standupTime = signal(savedStandupTime());
+
+  setStandupTime(value: string): void {
+    localStorage.setItem(TIME_KEY, value);
+    this.standupTime.set(value);
+  }
 
   /** Yesterday's blockers I haven't kept or resolved yet. */
   readonly pendingBlockers = computed(() => {
