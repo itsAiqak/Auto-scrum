@@ -32,6 +32,8 @@ export class StandupNoteCardComponent {
   readonly icon = input("bi-card-text");
   /** Optional one-click button shown while the card is empty (e.g. "Use 3 suggestions"). */
   readonly actionLabel = input('');
+  /** The action is running: the button is disabled and its icon pulses. */
+  readonly actionBusy = input(false);
   /** Number in the ring, when it shouldn't be every item shown (e.g. not the AI summary lines). */
   readonly total = input<number | null>(null);
   /** One AI-written line above the items (e.g. today's focus), shown with the AI tag. */

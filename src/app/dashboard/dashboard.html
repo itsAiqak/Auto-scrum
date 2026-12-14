@@ -46,7 +46,7 @@
         <app-standup-note-card title="Yesterday" accent="tertiary" icon="bi-clock-history" [meta]="yesterday().meta" [groups]="yesterday().groups" [total]="yesterday().count" [chips]="yesterday().chips"
           emptyText="No commits pushed. Add what you worked on." (add)="edit('notes')" (edit)="edit('notes')" />
         <app-standup-note-card title="Today" accent="blue" icon="bi-list-check" [meta]="today().meta" [items]="today().items" [chips]="today().chips" [aiNote]="today().aiNote"
-          emptyText="Nothing planned yet. Tap + to add." [actionLabel]="suggestionLabel()" (action)="standup.addAllSuggestions()" (add)="edit('today')" (edit)="edit('today')" />
+          emptyText="Nothing planned yet. Tap + to add." [actionLabel]="suggestionLabel()" [actionBusy]="planning()" (action)="useSuggestions()" (add)="edit('today')" (edit)="edit('today')" />
         <app-standup-note-card title="Blockers" [icon]="blockers().items.length ? 'bi-sign-stop' : 'bi-shield-check'" [accent]="blockers().items.length ? 'red' : 'blue'" [meta]="blockers().meta" [items]="blockers().items" [chips]="blockers().chips"
           emptyText="No blockers." (add)="edit('blockers')" (edit)="edit('blockers')" />
       </div>

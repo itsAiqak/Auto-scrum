@@ -12,6 +12,8 @@ import { ScrumDialogComponent } from './scrum-dialog/scrum-dialog';
 import { LookingBackComponent } from './looking-back/looking-back';
 import { standupToText } from '../shared/utils/standup-text';
 
+const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.html',
@@ -82,10 +84,27 @@ export class DashboardComponent {
 
   protected readonly submittedCount = computed(() => this.standup.teamStatus().filter(s => s.submittedAt).length);
 
+  /** "Use N suggestions" was clicked: the AI-style pause, then the items arrive one by one. */
+  protected readonly planning = signal(false);
+
   protected readonly suggestionLabel = computed(() => {
+    if (this.planning()) return 'AI is planning your day…';
     const count = this.standup.mySuggestions().length;
     return count ? `Use ${count} ${count === 1 ? 'suggestion' : 'suggestions'}` : '';
   });
+
+  // Presentation only: the AI wrote these suggestions when the page opened, so the pause does no work.
+  protected async useSuggestions(): Promise<void> {
+    if (this.planning()) return;
+    const suggestions = this.standup.mySuggestions();
+    this.planning.set(true);
+    await pause(1500);
+    for (const { text, source } of suggestions) {
+      this.standup.addItem('today', text, source);
+      await pause(350);
+    }
+    this.planning.set(false);
+  }
 
   protected readonly copied = signal(false);
 

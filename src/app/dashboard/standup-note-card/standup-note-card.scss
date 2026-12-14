@@ -53,7 +53,10 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .empty { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 
 .action-btn { margin-top: 12px; width: 100%; border: 1.5px dashed var(--accent); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); padding: 10px 12px; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s, color .2s; }
-.action-btn:hover { background: var(--accent); color: #fff; border-style: solid; }
+.action-btn:hover:not(:disabled) { background: var(--accent); color: #fff; border-style: solid; }
+.action-btn.busy { cursor: progress; border-style: solid; }
+.action-btn.busy .bi { animation: ai-pulse 1s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { opacity: .35; transform: scale(.8) rotate(-12deg); } }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .chip { background: var(--surface-soft); color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--radius-pill); padding: 3px 10px; font-size: 11px; font-weight: 700; }
 
@@ -64,4 +67,5 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 
 @media (prefers-reduced-motion: reduce) {
   .note-card, .note-card.tilting { transition: none; --lift: 0; }
+  .action-btn.busy .bi { animation: none; }
 }

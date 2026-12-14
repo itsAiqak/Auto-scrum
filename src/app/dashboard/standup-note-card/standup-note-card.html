@@ -30,7 +30,9 @@
   } @else {
     <p class="empty">{{ emptyText() }}</p>
     @if (actionLabel()) {
-      <button class="action-btn" (click)="action.emit()"><i class="bi bi-magic" aria-hidden="true"></i> {{ actionLabel() }}</button>
+      <button class="action-btn" [class.busy]="actionBusy()" [disabled]="actionBusy()" [attr.aria-busy]="actionBusy()" aria-live="polite" (click)="action.emit()">
+        <i class="bi" [class]="actionBusy() ? 'bi-stars' : 'bi-magic'" aria-hidden="true"></i> {{ actionLabel() }}
+      </button>
     }
   }
 
