@@ -53,9 +53,18 @@
       @if (standup.jiraStatus() === 'unavailable') {
         <p class="jira-note" role="status"><i class="bi bi-cloud-slash" aria-hidden="true"></i> Couldn't load the team from Jira, so the demo teammates are shown. Check the backend's Jira settings, then refresh.</p>
       }
+      <div class="filters">
+        <label class="search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" placeholder="Find a teammate" aria-label="Find a teammate by name" [value]="search()" (input)="search.set($any($event.target).value)" /></label>
+        <div class="segmented" role="group" aria-label="Show">
+          <button [class.active]="!attentionOnly()" [attr.aria-pressed]="!attentionOnly()" (click)="attentionOnly.set(false)">Everyone</button>
+          <button [class.active]="attentionOnly()" [attr.aria-pressed]="attentionOnly()" (click)="attentionOnly.set(true)" title="Blocked, or no pushes, Jira moves or notes yesterday">Needs attention ({{ attentionCount() }})</button>
+        </div>
+      </div>
       <div class="board">
-        @for (entry of standup.board(); track entry.member.id) {
+        @for (entry of shown(); track entry.member.id) {
           <app-standup-card [standup]="entry" />
+        } @empty {
+          <p class="no-match" role="status">No one matches. <button class="btn btn-ghost" (click)="search.set(''); attentionOnly.set(false)">Show everyone</button></p>
         }
       </div>
     </section>

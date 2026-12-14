@@ -15,12 +15,12 @@ bootstrapApplication(App, {
     provideAppInitializer(() => {
       const standup = inject(StandupService);
       void inject(PushFeedService).connect(standup.me.gitEmails);
-      void standup.loadMyPlans();
+      // AI recap of yesterday from the backend's local LLM (10–20 s), after my plans so it sees the notes I typed about it.
+      const recap = inject(RecapService);
+      void standup.loadMyPlans().then(() => recap.load(standup.me.gitEmails, standup.myStandup().yesterdayDate, standup.myStandup().notes));
       // The team board's people from Jira, then their real pushes.
       const pushFeed = inject(PushFeedService);
       void inject(JiraTeamService).start(standup.latestDate).then(() => pushFeed.loadTeam(standup.teammateEmails()));
-      // AI recap of yesterday from the backend's local LLM; takes 10–20 s.
-      void inject(RecapService).load(standup.me.gitEmails, standup.myStandup().yesterdayDate);
     })
   ]
 }).catch(err => console.error(err));

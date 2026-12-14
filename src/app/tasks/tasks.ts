@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SidebarComponent } from '../layout/sidebar/sidebar';
 import { TopbarComponent } from '../layout/topbar/topbar';
 import { StandupService } from '../core/services/standup.service';
@@ -20,9 +20,16 @@ export class TasksComponent {
   private readonly standup = inject(StandupService);
   protected readonly state = signal<TasksState>('loading');
   protected readonly tickets = signal<JiraTicket[]>([]);
+  /** Ticket keys already in today's plan (an item starting with the key). */
+  protected readonly planned = computed(() => new Set(this.standup.myStandup().today.map(item => item.text.split(' ')[0])));
 
   constructor() {
     void this.load();
+  }
+
+  /** Puts the ticket in today's plan as "KEY summary", like any typed item (saved through PUT /plans). */
+  protected addToToday(ticket: JiraTicket): void {
+    this.standup.addItem('today', `${ticket.key} ${ticket.summary}`);
   }
 
   protected async load(): Promise<void> {

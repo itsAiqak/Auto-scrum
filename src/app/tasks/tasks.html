@@ -4,7 +4,7 @@
     <app-topbar />
     <section class="panel surface" aria-labelledby="tasks-heading">
       <div class="panel-head">
-        <div class="title-block"><h2 id="tasks-heading">Tasks</h2><p>Your open Jira tickets, most recently updated first.</p></div>
+        <div class="title-block"><h2 id="tasks-heading">Tasks</h2><p>Your open Jira tickets, most recently updated first. Add one to today's plan with <b>+ Today</b>.</p></div>
         <button class="btn btn-soft" (click)="load()" [disabled]="state() === 'loading'"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
       </div>
 
@@ -29,6 +29,11 @@
                     <span class="pill" [class.pill-primary]="ticket.statusCategory === 'indeterminate'" [class.pill-neutral]="ticket.statusCategory !== 'indeterminate'">{{ ticket.status }}</span>
                     <i class="bi bi-box-arrow-up-right" aria-label="Opens in Jira"></i>
                   </a>
+                  @if (planned().has(ticket.key)) {
+                    <span class="added pill pill-tertiary"><i class="bi bi-check2" aria-hidden="true"></i> In today</span>
+                  } @else {
+                    <button class="btn btn-soft" (click)="addToToday(ticket)" [attr.aria-label]="'Add ' + ticket.key + ' to today'"><i class="bi bi-plus-lg" aria-hidden="true"></i> Today</button>
+                  }
                 </li>
               }
             </ul>

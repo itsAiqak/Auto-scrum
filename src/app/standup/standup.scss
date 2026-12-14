@@ -29,3 +29,10 @@
   .board { grid-template-columns: 1fr; }
 }
 .jira-note { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-soft); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+
+.filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.search { position: relative; flex: 0 1 280px; }
+.search .bi { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; }
+.search input { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 9px 16px 9px 38px; color: var(--text); background: var(--surface-soft); font-size: 13px; }
+.search input:focus { outline: 2px solid #c3d4fb; border-color: var(--primary); background: var(--surface); }
+.no-match { grid-column: 1 / -1; margin: 30px 0; text-align: center; color: var(--muted); font-weight: 700; }

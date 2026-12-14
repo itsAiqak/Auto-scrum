@@ -1,11 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PushFeedService, TrackerEvent, backendDate, toCommit, toCommits } from './push-feed.service';
-
-/** How the backend sends back a commit made at this local time: 8 h early at +08:00 (see `backendDate`). */
-const asBackendSendsIt = (local: Date) => {
-  const utc = new Date(local.toISOString());
-  return new Date(utc.getUTCFullYear(), utc.getUTCMonth(), utc.getUTCDate(), utc.getUTCHours(), utc.getUTCMinutes(), utc.getUTCSeconds()).toISOString();
-};
+import { PushFeedService, TrackerEvent, toCommit, toCommits } from './push-feed.service';
 
 /** One event of what GET /tracker/email returns (NestJS backend). */
 function trackerEvent(hash: string, overrides: Partial<TrackerEvent> = {}): TrackerEvent {
@@ -19,7 +13,7 @@ function trackerEvent(hash: string, overrides: Partial<TrackerEvent> = {}): Trac
       message: 'feat(users): role assignment dialog\n\nAdmins can now change roles.',
       author: { name: 'Haiqal', email: 'haiqal.hazhari@tmrnd.com.my' },
       // Committed at 14:30 local time, whatever timezone the tests run in
-      committedAt: asBackendSendsIt(new Date(2026, 10, 19, 14, 30, 59)),
+      committedAt: new Date(2026, 10, 19, 14, 30, 59).toISOString(),
       stats: { files: 3, insertions: 42, deletions: 8 }
     },
     ...overrides
@@ -38,11 +32,6 @@ describe('PushFeedService mapping (NestJS tracker events → Commit)', () => {
       timestamp: '2026-11-19T14:30',
       filesChanged: 3
     });
-  });
-
-  it("undoes the backend's timezone shift", () => {
-    const real = new Date(2026, 10, 25, 10, 41, 43);
-    expect(backendDate(asBackendSendsIt(real)).getTime()).toBe(real.getTime());
   });
 
   it('keeps branch names without a remote, and copes with a missing branch', () => {

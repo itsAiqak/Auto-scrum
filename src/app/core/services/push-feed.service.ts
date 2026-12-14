@@ -16,21 +16,11 @@ export type TrackerEvent = {
     /** The whole message: subject, blank line, body. */
     message: string;
     author: { name: string; email: string };
-    /** ISO date-time, see `backendDate` */
+    /** ISO date-time in UTC */
     committedAt: string;
     stats: { files: number; insertions: number; deletions: number };
   };
 };
-
-/**
- * The backend's dates come back shifted: it stores UTC, but its MySQL driver reads that back as the server's local time
- * (at +08:00, 8 h early). The shifted date's local clock holds the real UTC time, so read it as UTC.
- * Assumes the backend runs in the browser's timezone. Drop this once the backend returns real UTC.
- */
-export function backendDate(value: string): Date {
-  const d = new Date(value);
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()));
-}
 
 /** The app's Commit: subject line only, local time, branch without the remote ('origin/'). No web link: the extension doesn't send the remote URL. */
 export function toCommit(event: TrackerEvent): Commit {
@@ -42,7 +32,7 @@ export function toCommit(event: TrackerEvent): Commit {
     repo: event.repository,
     branch: event.branch?.replace(/^[^/]+\//, '') || 'unknown',
     message: commit.message.split('\n', 1)[0].trim(),
-    timestamp: toLocalMinute(backendDate(commit.committedAt)),
+    timestamp: toLocalMinute(new Date(commit.committedAt)),
     filesChanged: commit.stats?.files ?? 0
   };
 }

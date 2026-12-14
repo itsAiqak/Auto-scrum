@@ -34,14 +34,16 @@ export class DashboardComponent {
 
   protected readonly yesterday = computed(() => {
     const { yesterday, notes, planReview } = this.mine();
-    // The AI's summary of the commits listed below it, or how far it got. Nothing when there are no commits.
+    // The AI's summary of the commits listed below it (and of my notes and Jira moves), or how far it got.
+    // With no commits it shows only once ready: a day of meetings or reviews can still have one.
     const recap = this.standup.myRecap();
     const status = this.standup.myRecapStatus();
     const work = recap?.source === 'llm' ? recap.completedWork : [];
-    const ai: NoteGroup[] = !yesterday.length ? []
+    const summary: NoteGroup = { title: 'AI summary', items: work.map(w => [...w.tickets, w.title].join(' · ')), details: work.map(w => w.description), ai: true };
+    const ai: NoteGroup[] = !yesterday.length ? (work.length ? [summary] : [])
       : status === 'loading' ? [{ title: 'AI summary', items: [], ai: true, status: 'The AI is summarising your commits…' }]
       : status === 'unavailable' ? [{ title: 'AI summary', items: [], ai: true, status: 'AI summary unavailable right now. Your commits are below.' }]
-      : work.length ? [{ title: 'AI summary', items: work.map(w => [...w.tickets, w.title].join(' · ')), details: work.map(w => w.description), ai: true }]
+      : work.length ? [summary]
       : [];
     const commits = yesterday.reduce((total, work) => total + work.commits.length, 0);
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
@@ -53,7 +55,7 @@ export class DashboardComponent {
         ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)) })),
         ...(notes.length ? [{ title: 'Added by you', items: notes }] : [])
       ],
-      count: commits + notes.length,
+      count: commits + notes.length + (commits ? 0 : work.length),
       meta: `${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}`,
       chips: [...planChip, ...new Set(yesterday.map(work => work.repo))],
       // Jira tickets the work names, opening in Jira.
