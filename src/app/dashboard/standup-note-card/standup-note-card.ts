@@ -8,8 +8,9 @@ export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
  * `ai`: written by the local AI, so it gets the AI tag. `details[i]`: smaller text under `items[i]`.
  * `status`: a line shown instead of the items (e.g. while the AI is still writing).
  * `more`: folded under the card's `moreLabel` toggle (e.g. the raw commits once the AI summary covers them).
+ * `checks[i]`: item i has a done tick; clicking it calls `toggle(i)`.
  */
-export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string; more?: boolean };
+export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string; more?: boolean; checks?: boolean[]; toggle?: (index: number) => void };
 
 /** A chip that opens a page, e.g. a Jira ticket. `done` shows it in the "done" colour. */
 export type NoteLink = { label: string; url: string; title?: string; done?: boolean };

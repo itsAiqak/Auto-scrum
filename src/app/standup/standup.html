@@ -6,7 +6,7 @@
     <section class="stats" aria-label="Standup summary">
       <div class="stat surface">
         <div class="ring" [style.--value]="submittedPercent()"><span>{{ submittedPercent() }}%</span></div>
-        <div><b>{{ standup.stats().submitted }}/{{ standup.stats().members }}</b><small>Submitted</small></div>
+        <div><b>{{ standup.stats().ready }}/{{ standup.stats().members }}</b><small>Ready</small></div>
       </div>
       <div class="stat surface">
         <span class="stat-icon"><i class="bi bi-git" aria-hidden="true"></i></span>

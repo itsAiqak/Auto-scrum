@@ -15,6 +15,8 @@ bootstrapApplication(App, {
     provideAppInitializer(() => {
       const standup = inject(StandupService);
       void inject(PushFeedService).connect(standup.me.gitEmails);
+      // Everyone's plan for the standup, for who's ready.
+      void standup.loadDayPlans(standup.latestDate);
       // AI recap of yesterday from the backend's local LLM (10–20 s), after my plans so it sees the notes I typed about it.
       const recap = inject(RecapService);
       void standup.loadMyPlans().then(() => recap.load(standup.me.gitEmails, standup.myStandup().yesterdayDate, standup.myStandup().notes));

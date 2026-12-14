@@ -108,7 +108,7 @@ export class StandupService {
     const commits = board.flatMap(s => s.yesterday.flatMap(w => w.commits));
     return {
       members: board.length,
-      submitted: board.filter(s => s.submittedAt).length,
+      ready: board.filter(s => s.ready).length,
       commits: commits.length,
       repos: new Set(commits.map(c => c.repo)).size,
       blocked: board.filter(s => s.blockers.length > 0).length
@@ -128,6 +128,7 @@ export class StandupService {
   }
 
   private showDay(date: string): void {
+    void this.loadDayPlans(date);
     this.selectedDate.set(date);
     void this.jiraTeam.load(date); // that day's moved tickets
   }
@@ -226,7 +227,7 @@ export class StandupService {
   readonly teamStatus = computed(() =>
     this.members().map(member => {
       const plan = this.findPlan(member.id, this.latestDate);
-      return { member, submittedAt: plan?.submittedAt ?? null, blocked: (plan?.blockers.length ?? 0) > 0 };
+      return { member, submittedAt: plan?.submittedAt ?? null, ready: isReady(plan), blocked: (plan?.blockers.length ?? 0) > 0 };
     })
   );
 
@@ -331,6 +332,24 @@ export class StandupService {
     }));
   }
 
+  /**
+   * Loads everyone's saved plan of a day (GET /plans/day), so the board and "ready" show teammates' real plans.
+   * Mine come from loadMyPlans; plans already here (mine, edited, demo) stay.
+   */
+  async loadDayPlans(date: string): Promise<void> {
+    try {
+      const response = await fetch(`${PLANS_API_URL}/day?date=${date}`);
+      if (!response.ok) return;
+      const saved: DayPlan[] = await response.json();
+      this.plans.update(plans => {
+        const have = new Set(plans.map(p => `${p.memberId}/${p.date}`));
+        return [...plans, ...saved.filter(p => p.memberId !== this.me.id && !have.has(`${p.memberId}/${p.date}`))];
+      });
+    } catch {
+      // Teammates then show as not ready; my own plan doesn't depend on this.
+    }
+  }
+
   private savePlan(plan: DayPlan): void {
     this.saving = this.saving.then(async () => {
       // Not loaded (backend down at start): saving now could replace a plan this page never saw.
@@ -385,6 +404,7 @@ export class StandupService {
       resolvedBlockers: plan?.resolvedBlockers ?? [],
       reviewed: plan?.reviewed ?? { yesterday: false, blockers: false },
       submittedAt: plan?.submittedAt ?? null,
+      ready: isReady(plan),
       jira: jira ? { moved: jira.moved, moreInProgress: Math.max(0, inProgress.length - JIRA_TODAY_ITEMS) } : null
     };
   }
@@ -415,6 +435,11 @@ function keywords(text: string): string[] {
 }
 
 /** A day's plan items, done as the owner marked them, else as guessed from that day's commits. */
+/** "Submitted" only came from Finish in the scrum dialog, which most never press: a plan for the day counts too. */
+function isReady(plan: DayPlan | undefined): boolean {
+  return !!plan && (!!plan.submittedAt || plan.today.length > 0);
+}
+
 function reviewPlan(plan: DayPlan | undefined, commits: Commit[]): PlanReviewItem[] {
   return (plan?.today ?? []).map(item => ({ text: item.text, done: item.done ?? matchesCommits(item.text, commits), auto: item.done === undefined }));
 }

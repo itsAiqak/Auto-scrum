@@ -3,7 +3,8 @@
     <span class="avatar" [style.background]="standup().member.avatarColor">{{ standup().member.initials }}</span>
     <div class="who"><h3>{{ standup().member.name }}@if (standup().member.demo) { <span class="pill pill-neutral demo" title="Made-up teammate for the demo, not real data">Demo</span> }</h3><p>{{ standup().member.role }}</p></div>
     @if (isBlocked()) { <span class="pill pill-danger"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Blocked</span> }
-    @else if (!standup().submittedAt) { <span class="pill pill-warning">Not submitted</span> }
+    @else if (!standup().ready) { <span class="pill pill-warning">No plan yet</span> }
+    @else if (!standup().submittedAt) { <span class="pill pill-success"><i class="bi bi-check-lg" aria-hidden="true"></i> Ready</span> }
     @else { <span class="pill pill-success"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ standup().submittedAt }}</span> }
   </header>
 

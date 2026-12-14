@@ -125,6 +125,16 @@ describe('StandupService', () => {
     expect(service.teamStatus().find(s => s.member.id === service.me.id)!.blocked).toBe(true);
   });
 
+  it('counts me ready once my plan has something under Today, without pressing Finish', () => {
+    const mine = () => service.teamStatus().find(s => s.member.id === service.me.id)!;
+    expect(mine().ready).toBe(false);
+    service.addItem('blockers', 'Waiting for repo access');
+    expect(mine().ready).toBe(false); // a blocker alone isn't a plan
+    service.addItem('today', 'Build member detail page');
+    expect(mine().ready).toBe(true);
+    expect(service.board().find(s => s.member.id === service.me.id)!.ready).toBe(true);
+  });
+
   it('removes items, and edits after submitting still reach the board', () => {
     service.addItem('today', 'A');
     service.submit();

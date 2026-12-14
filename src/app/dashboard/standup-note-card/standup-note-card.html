@@ -48,7 +48,7 @@
     } @else {
       <ul class="item-list" [class.ai]="group.ai">
         @for (item of group.items; track $index) {
-          <li [attr.title]="group.more ? item : null">{{ item }}@if (group.details?.[$index]; as detail) { <small class="detail" [title]="detail">{{ detail }}</small> }</li>
+          <li [attr.title]="group.more ? item : null" [class.checkable]="group.checks" [class.done]="group.checks?.[$index]">@if (group.checks) {<button type="button" class="tick" [attr.aria-pressed]="group.checks[$index]" [attr.aria-label]="(group.checks[$index] ? 'Mark not done: ' : 'Mark done: ') + item" (click)="group.toggle?.($index)"><i class="bi" [class]="group.checks[$index] ? 'bi-check-circle-fill' : 'bi-circle'" aria-hidden="true"></i></button>}{{ item }}@if (group.details?.[$index]; as detail) { <small class="detail" [title]="detail">{{ detail }}</small> }</li>
         }
       </ul>
     }

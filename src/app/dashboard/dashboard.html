@@ -55,14 +55,8 @@
       </div>
 
       <div class="team-strip">
-        <div class="avatar-row">
-          @for (entry of standup.teamStatus(); track entry.member.id) {
-            <span class="mini-avatar" [class.ready]="entry.submittedAt" tabindex="0"
-              [attr.data-name]="entry.member.name + (entry.submittedAt ? ' · ' + entry.submittedAt : ' · pending')"
-              [attr.aria-label]="entry.member.name + (entry.submittedAt ? ' submitted at ' + entry.submittedAt : ' pending')">{{ entry.member.initials }}</span>
-          }
-        </div>
-        <span><b>{{ submittedCount() }}/{{ standup.teamStatus().length }}</b> teammates submitted @if (standup.hasDemo()) { <span class="pill pill-neutral demo" title="Aina, Farid and Mei Ling are made-up teammates for the demo">Demo teammates</span> }</span>
+        <span><b>{{ ready().count }}/{{ standup.teamStatus().length }}</b> ready for the standup @if (standup.hasDemo()) { <span class="pill pill-neutral demo" title="Aina, Farid and Mei Ling are made-up teammates for the demo">Demo teammates</span> }</span>
+        <span class="names" [title]="ready().all ? 'Ready (a plan for the standup): ' + ready().all : 'Ready means a plan for the standup'">{{ ready().names }}</span>
         <a routerLink="/standup">View team board <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       </div>
     </section>

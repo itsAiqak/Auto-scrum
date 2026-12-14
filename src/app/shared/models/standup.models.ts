@@ -105,6 +105,8 @@ export type Standup = {
   resolvedBlockers: string[];
   reviewed: { yesterday: boolean; blockers: boolean };
   submittedAt: string | null;
+  /** Has a saved plan with something under Today, or finished a turn in a scrum: ready for the standup. */
+  ready: boolean;
   /** From Jira, when the team does: tickets whose status changed on `yesterdayDate`, and in-progress tickets left out of `today`. */
   jira: { moved: JiraTicket[]; moreInProgress: number } | null;
 };

@@ -28,7 +28,7 @@ export class StandupComponent {
     return this.standup.board().filter(s => (!words || s.member.name.toLowerCase().includes(words)) && (!this.attentionOnly() || needsAttention(s)));
   });
   protected readonly submittedPercent = computed(() => {
-    const { submitted, members } = this.standup.stats();
-    return members ? Math.round((submitted / members) * 100) : 0;
+    const { ready, members } = this.standup.stats();
+    return members ? Math.round((ready / members) * 100) : 0;
   });
 }

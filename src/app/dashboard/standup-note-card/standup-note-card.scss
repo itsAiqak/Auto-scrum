@@ -8,7 +8,7 @@
 
 .note-card {
   height: 100%;
-  min-height: 250px;
+  min-height: 180px;
   padding: 18px 18px 16px;
   border-radius: 20px;
   background: var(--surface);
@@ -45,6 +45,11 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .group-title.ai { color: var(--primary); display: flex; align-items: center; gap: 4px; }
 .group-title.ai .ai-tag { margin-left: 2px; }
 .item-list.ai li::before { background: var(--primary); }
+.item-list li.checkable { padding-left: 22px; }
+.item-list li.checkable::before { display: none; }
+.item-list li.done { color: var(--muted); }
+.tick { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1.2; cursor: pointer; }
+.tick:hover, li.done .tick { color: var(--tertiary); }
 .detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 // The raw work behind the AI summary, folded: one line per item (the full text is its tooltip).
 .more-details { position: relative; margin-top: 14px; }

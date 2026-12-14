@@ -16,6 +16,8 @@ import { shortenStory } from '../shared/utils/ticket-text';
 
 /** Jira tickets listed on the Yesterday card; the rest is a "+N more" line. */
 const MOVED_SHOWN = 4;
+/** Names listed in the team strip; the rest is "and N more". */
+const READY_NAMES_SHOWN = 4;
 
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
@@ -44,7 +46,7 @@ export class DashboardComponent {
   private readonly scrumDialog = viewChild.required(ScrumDialogComponent);
 
   protected readonly yesterday = computed(() => {
-    const { yesterday, notes, planReview, jira } = this.mine();
+    const { yesterday, notes, planReview, jira, yesterdayDate } = this.mine();
     const moved = jira?.moved ?? [];
     // The AI's summary of the commits listed below it (and of my notes and Jira moves), or how far it got.
     // With no commits it shows only once ready: a day of meetings or reviews can still have one.
@@ -59,13 +61,20 @@ export class DashboardComponent {
       : [];
     const commits = yesterday.reduce((total, work) => total + work.commits.length, 0);
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
-    const planChip = planReview.length ? [`Plan ${planReview.filter(item => item.done).length}/${planReview.length} done`] : [];
+    // What I planned for that day, ticked as I go (or the next morning); a guess from commits until I tick it.
+    const plan: NoteGroup[] = planReview.length ? [{
+      title: `${yesterdayDate === toIsoDate(new Date()) ? 'Planned for today' : 'Planned'} · ${planReview.filter(item => item.done).length}/${planReview.length} done`,
+      items: planReview.map(item => shortenStory(item.text)),
+      checks: planReview.map(item => item.done),
+      toggle: index => this.standup.setPlanReviewDone(index, !planReview[index].done)
+    }] : [];
     // Once the AI summary covers them, the commits and Jira moves fold under a toggle: listed twice, the card ran off the page.
     const folded = work.length > 0 && (commits > 0 || moved.length > 0);
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     return {
       // The AI summary, then every commit under its branch, then what the coder added by hand.
       groups: [
+        ...plan,
         ...ai,
         ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)), more: folded })),
         // The first few only: a busy Jira day would push everything else off the card (the link chips list them all).
@@ -77,7 +86,7 @@ export class DashboardComponent {
       count: commits + moved.length + notes.length + (commits || moved.length ? 0 : work.length),
       meta: `${formatDate(this.mine().yesterdayDate, 'EEE d MMM', 'en-US')} · ${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}${moved.length ? ` · ${moved.length} moved in Jira` : ''}`,
       // Repos aren't chips: each commit group's heading names its repo.
-      chips: planChip,
+      chips: [],
       // Jira tickets the work names, opening in Jira.
       links: (recap?.tickets ?? []).map((t): NoteLink => ({ label: `${t.key} · ${t.status}`, url: t.url, title: t.summary, done: t.statusCategory === 'done' }))
     };
@@ -108,7 +117,16 @@ export class DashboardComponent {
     };
   });
 
-  protected readonly submittedCount = computed(() => this.standup.teamStatus().filter(s => s.submittedAt).length);
+  /** Who has a plan for the standup (or finished a scrum turn), by first name. */
+  protected readonly ready = computed(() => {
+    const ready = this.standup.teamStatus().filter(s => s.ready).map(s => s.member.name.split(' ')[0]);
+    const shown = ready.slice(0, READY_NAMES_SHOWN).join(', ');
+    return {
+      count: ready.length,
+      names: ready.length > READY_NAMES_SHOWN ? `${shown} and ${ready.length - READY_NAMES_SHOWN} more` : shown || 'No one has planned yet',
+      all: ready.join(', ')
+    };
+  });
 
   /** "Use N suggestions" was clicked: the AI-style pause, then the items arrive one by one. */
   protected readonly planning = signal(false);
