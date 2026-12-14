@@ -5,8 +5,10 @@ import { addWorkdays } from '../../shared/utils/workday';
 // `day` is a workday offset from the latest workday: 0 = today, 1 = yesterday, ...
 
 export const MOCK_MEMBERS: Member[] = [
-  // The real `git config user.email`s of the team's demo machines, so pushes sent by the AutoScrum extension land on My Standup.
-  { id: 'haiqal', name: 'Haiqal', initials: 'HQ', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#7050e8', gitEmails: ['haiqal@example.com', 'haiqal.hazhari@tmrnd.com.my', 'akmalizudin@tmrnd.com.my'] },
+  // The real `git config user.email`s of the team's demo machines, so pushes sent by the AutoScrum extension land on My Standup,
+  // plus their Jira login email when it differs (it links them to their Jira card and tickets).
+  { id: 'haiqal', name: 'Haiqal', initials: 'HQ', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#7050e8', gitEmails: ['haiqal@example.com', 'haiqal.hazhari@tmrnd.com.my', 'mhaiqal.hazhari@tmrnd.com.my'] },
+  { id: 'akmal', name: 'Akmal Izudin', initials: 'AK', role: 'Backend Developer', team: 'Backend', avatarColor: '#e8710a', gitEmails: ['akmalizudin@tmrnd.com.my'] },
   { id: 'aina', name: 'Aina Rahman', initials: 'AR', role: 'Backend Developer', team: 'Backend', avatarColor: '#dc1bb9', gitEmails: ['aina@example.com'], demo: true },
   { id: 'farid', name: 'Farid Ismail', initials: 'FI', role: 'Backend Developer', team: 'Backend', avatarColor: '#3534df', gitEmails: ['farid@example.com'], demo: true },
   { id: 'meiling', name: 'Mei Ling Tan', initials: 'ML', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#277d78', gitEmails: ['meiling@example.com'], demo: true }
@@ -15,7 +17,7 @@ export const MOCK_MEMBERS: Member[] = [
 type MockCommit = [memberId: string, day: number, time: string, repo: string, branch: string, message: string, filesChanged: number];
 
 const MOCK_COMMITS: MockCommit[] = [
-  // Haiqal (`me`) has none: their commits are real pushes only, from the AutoScrum extension through the backend.
+  // Haiqal and Akmal (real people) have none: their commits are real pushes only, from the AutoScrum extension through the backend.
 
   // Aina
   ['aina', 4, '10:10', 'payment-service', 'feature/payment-webhook', 'feat(webhook): receive gateway callbacks', 4],
@@ -55,7 +57,7 @@ const suggested = (text: string): PlanItem => ({ text, source: 'suggested' });
 type MockPlan = { memberId: string; day: number; today: PlanItem[]; notes?: string[]; blockers?: string[]; submittedAt?: string | null };
 
 const MOCK_PLANS: MockPlan[] = [
-  // Haiqal (the signed-in user) has none: their plans are real only, saved in the API.
+  // Haiqal and Akmal (real people) have none: their plans are real only.
 
   { memberId: 'aina', day: 3, today: [manual('Finish webhook tests'), manual('Write webhook setup docs')] },
   { memberId: 'aina', day: 2, today: [manual('Start refund API'), suggested('Merge feature/payment-webhook (PR #31)')] },
@@ -80,9 +82,6 @@ export const MOCK_SUGGESTIONS: Record<string, string[]> = {
   farid: ['Open PR for feature/sso-google'],
   meiling: ['Open PR for feature/i18n', 'Continue feature/i18n: checkout pages not translated yet']
 };
-
-/** Who `me` is. There is no login (the backend has none), so the app always shows this member. */
-export const MOCK_CURRENT_USER_ID = 'haiqal';
 
 /** Oldest standup day the dummy data can fully show (its "yesterday" still has commits). */
 export const MOCK_HISTORY_DAYS = 3;

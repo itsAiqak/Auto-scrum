@@ -73,22 +73,37 @@ export class PushFeedService {
     }
   }
 
+  /** Teammates' real pushes, for the team board: loaded once (none while the backend is down). */
+  readonly teamCommits = signal<Commit[]>([]);
+
+  async loadTeam(emails: string[]): Promise<void> {
+    const commits = await this.fetchCommits(emails);
+    if (commits) this.teamCommits.set(commits);
+  }
+
   private async load(emails: string[]): Promise<boolean> {
+    const commits = await this.fetchCommits(emails);
+    if (!commits) return false;
+    this.commits.set(commits);
+    this.connected.set(true);
+    return true;
+  }
+
+  /** The commits of these emails, or null when the backend can't be reached. */
+  private async fetchCommits(emails: string[]): Promise<Commit[] | null> {
     try {
       const events: TrackerEvent[] = [];
       for (const email of emails) {
         // shortcut: first page only, the 100 newest; follow `pagination` if older history is needed.
         const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}&limit=100`);
         if (response.status === 404) continue; // nothing pushed from this email yet
-        if (!response.ok) return false;
+        if (!response.ok) return null;
         const body: { data: TrackerEvent[] } = await response.json();
         events.push(...body.data);
       }
-      this.commits.set(toCommits(events));
-      this.connected.set(true);
-      return true;
+      return toCommits(events);
     } catch {
-      return false;
+      return null;
     }
   }
 }

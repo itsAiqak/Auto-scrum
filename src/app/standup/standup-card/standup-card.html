@@ -32,8 +32,16 @@
         <i class="bi" [class]="showCommits() ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
         {{ showCommits() ? 'Hide commits' : 'Show commits' }}
       </button>
-    } @else if (!standup().notes.length) {
-      <p class="empty">No commits pushed.</p>
+    } @else if (!standup().notes.length && !moved().length) {
+      <p class="empty">No commits pushed{{ standup().jira ? ', no Jira tickets moved' : '' }}.</p>
+    }
+    @if (moved().length) {
+      <ul class="jira-list" aria-label="Jira tickets moved">
+        @for (ticket of moved().slice(0, 4); track ticket.key) {
+          <li><a [href]="ticket.url" target="_blank" rel="noopener" [title]="ticket.summary"><b>{{ ticket.key }}</b> {{ ticket.summary }}</a><span class="tag jira">→ {{ ticket.status }}</span></li>
+        }
+        @if (moved().length > 4) { <li class="more">+{{ moved().length - 4 }} more moved in Jira</li> }
+      </ul>
     }
     @if (standup().notes.length) {
       <ul class="note-list">
@@ -55,13 +63,15 @@
     @if (standup().today.length) {
       <ul class="plan-list">
         @for (item of standup().today; track item.text) {
-          <li>{{ item.text }}
+          <li [class.jira-item]="item.source === 'jira'" [title]="item.source === 'jira' ? item.text : ''"><span class="text">{{ item.text }}</span>
             @if (item.source === 'suggested') { <span class="tag" title="Suggested from git activity">from git</span> }
             @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
             @if (item.source === 'carried') { <span class="tag carried" title="Not finished yesterday">carried over</span> }
+            @if (item.source === 'jira') { <span class="tag jira" title="In progress in Jira: no plan written in AutoScrum yet">Jira</span> }
           </li>
         }
       </ul>
+      @if (standup().jira?.moreInProgress) { <p class="more">+{{ standup().jira!.moreInProgress }} more in progress in Jira</p> }
     } @else {
       <p class="empty">No plan written yet.</p>
     }

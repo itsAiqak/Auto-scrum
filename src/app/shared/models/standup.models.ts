@@ -1,3 +1,4 @@
+import type { JiraTicket } from './recap.models';
 // Shape of the data Auto-Scrum expects. The backend (git push webhook) should
 // eventually return Member[], Commit[] and DayPlan[] in exactly this form.
 
@@ -11,6 +12,8 @@ export type Member = {
   gitEmails: string[];
   /** Made-up teammate (dummy data): labelled "Demo" wherever shown. Drop once the backend has real members. */
   demo?: boolean;
+  /** Jira account id, when the team comes from Jira (JiraTeamService). */
+  jiraId?: string;
 };
 
 export type Commit = {
@@ -29,8 +32,8 @@ export type Commit = {
 };
 
 /** manual = typed, suggested = from git activity, carried = unfinished item from the previous plan. */
-/** 'suggested' = from git (dummy data only for now), 'ai' = from the local AI (GET /recap). */
-export type PlanSource = 'suggested' | 'manual' | 'carried' | 'ai';
+/** 'suggested' = from git (dummy data only for now), 'ai' = from the local AI (GET /recap), 'jira' = a ticket in progress in Jira (team board only). */
+export type PlanSource = 'suggested' | 'manual' | 'carried' | 'ai' | 'jira';
 
 export type PlanItem = {
   text: string;
@@ -102,6 +105,8 @@ export type Standup = {
   resolvedBlockers: string[];
   reviewed: { yesterday: boolean; blockers: boolean };
   submittedAt: string | null;
+  /** From Jira, when the team does: tickets whose status changed on `yesterdayDate`, and in-progress tickets left out of `today`. */
+  jira: { moved: JiraTicket[]; moreInProgress: number } | null;
 };
 
 /** One day of My Work's Trail: my commits that day, from every branch, newest first. */

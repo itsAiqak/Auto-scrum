@@ -11,8 +11,12 @@ import { Standup } from '../../models/standup.models';
 export class ScrumScriptComponent {
   readonly standup = input.required<Standup>();
 
-  /** One line per branch worked on, plus manual notes. */
-  protected readonly yesterday = computed(() => [...this.standup().yesterday.map(work => work.summary), ...this.standup().notes]);
+  /** One line per branch worked on, then manual notes, then Jira tickets moved. */
+  protected readonly yesterday = computed(() => [
+    ...this.standup().yesterday.map(work => work.summary),
+    ...this.standup().notes,
+    ...(this.standup().jira?.moved ?? []).map(t => `${t.key} ${t.summary} → ${t.status}`)
+  ]);
   protected readonly notFinished = computed(() => this.standup().planReview.filter(item => !item.done).map(item => item.text));
   protected readonly today = computed(() => this.standup().today.map(item => item.text));
 }

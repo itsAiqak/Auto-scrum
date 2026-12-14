@@ -16,6 +16,9 @@
     </app-topbar>
 
     <section class="panel surface" aria-label="My standup">
+      @if (!standup.planSaved()) {
+        <p class="not-saved" role="alert"><i class="bi bi-cloud-slash" aria-hidden="true"></i> Your plan isn't saved: the backend can't be reached. It's kept until you close or refresh this page.</p>
+      }
       @for (blocker of standup.pendingBlockers(); track blocker) {
         <div class="carry-blocker" role="group" aria-label="Yesterday's blocker">
           <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -59,7 +62,7 @@
               [attr.aria-label]="entry.member.name + (entry.submittedAt ? ' submitted at ' + entry.submittedAt : ' pending')">{{ entry.member.initials }}</span>
           }
         </div>
-        <span><b>{{ submittedCount() }}/{{ standup.teamStatus().length }}</b> teammates submitted <span class="pill pill-neutral demo" title="Aina, Farid and Mei Ling are made-up teammates for the demo">Demo teammates</span></span>
+        <span><b>{{ submittedCount() }}/{{ standup.teamStatus().length }}</b> teammates submitted @if (standup.hasDemo()) { <span class="pill pill-neutral demo" title="Aina, Farid and Mei Ling are made-up teammates for the demo">Demo teammates</span> }</span>
         <a routerLink="/standup">View team board <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
       </div>
     </section>

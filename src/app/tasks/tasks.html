@@ -4,10 +4,39 @@
     <app-topbar />
     <section class="panel surface" aria-labelledby="tasks-heading">
       <div class="panel-head">
-        <div class="title-block"><h2 id="tasks-heading">Tasks</h2><p>Keep your team moving with a clear view of active work.</p></div>
-        <button class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add task</button>
+        <div class="title-block"><h2 id="tasks-heading">Tasks</h2><p>Your open Jira tickets, most recently updated first.</p></div>
+        <button class="btn btn-soft" (click)="load()" [disabled]="state() === 'loading'"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
       </div>
-      <div class="empty-panel"><span class="empty-icon"><i class="bi bi-check2-square" aria-hidden="true"></i></span><h3>Your task list is ready</h3><p>Create a task to start tracking progress.</p></div>
+
+      @switch (state()) {
+        @case ('loading') {
+          <div class="empty-panel" role="status"><span class="empty-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span><h3>Asking Jira…</h3></div>
+        }
+        @case ('off') {
+          <div class="empty-panel"><span class="empty-icon"><i class="bi bi-plug" aria-hidden="true"></i></span><h3>Jira isn't connected</h3><p>Add JIRA_URL, JIRA_EMAIL and JIRA_API_TOKEN to the backend's .env, then restart it.</p></div>
+        }
+        @case ('error') {
+          <div class="empty-panel" role="alert"><span class="empty-icon"><i class="bi bi-cloud-slash" aria-hidden="true"></i></span><h3>Couldn't reach Jira</h3><p>The backend or Jira didn't answer. Try Refresh in a moment.</p></div>
+        }
+        @default {
+          @if (tickets().length) {
+            <ul class="tickets">
+              @for (ticket of tickets(); track ticket.key) {
+                <li>
+                  <a [href]="ticket.url" target="_blank" rel="noopener">
+                    <span class="key">{{ ticket.key }}</span>
+                    <span class="summary" [title]="ticket.summary">{{ ticket.summary }}</span>
+                    <span class="pill" [class.pill-primary]="ticket.statusCategory === 'indeterminate'" [class.pill-neutral]="ticket.statusCategory !== 'indeterminate'">{{ ticket.status }}</span>
+                    <i class="bi bi-box-arrow-up-right" aria-label="Opens in Jira"></i>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="empty-panel"><span class="empty-icon"><i class="bi bi-check2-all" aria-hidden="true"></i></span><h3>No open tickets</h3><p>Nothing in Jira is assigned to you right now.</p></div>
+          }
+        }
+      }
     </section>
   </main>
 </div>

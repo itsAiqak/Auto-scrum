@@ -5,6 +5,9 @@
 .profile { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .avatar { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--primary); font-size: 22px; font-weight: 800; box-shadow: 0 0 0 6px #ffffff33, 0 8px 18px #1f2a4440; margin-bottom: 6px; }
 .name { font-size: 16px; font-weight: 800; }
+.switch select { margin-top: 2px; background: transparent; color: #ffffffb3; border: 0; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; text-align: center; }
+.switch select:focus-visible { outline: 2px solid #fff; border-radius: 4px; }
+.switch option { color: var(--text, #1f2a44); }
 .role { background: #fff; color: var(--primary); border-radius: var(--radius-pill); padding: 3px 12px; font-size: 11px; font-weight: 700; }
 
 .nav-list { display: grid; gap: 4px; }
@@ -26,7 +29,7 @@
 
 @media (max-width: 1000px) {
   .sidebar { width: 76px; padding: 20px 10px; align-items: center; }
-  .profile .name, .profile .role, .nav-label, .active-dot, .today-box { display: none; }
+  .profile .name, .profile .role, .profile .switch, .nav-label, .active-dot, .today-box { display: none; }
   .avatar { width: 48px; height: 48px; font-size: 15px; box-shadow: 0 0 0 4px #ffffff33; }
   .nav-item { padding: 12px; justify-content: center; }
 }

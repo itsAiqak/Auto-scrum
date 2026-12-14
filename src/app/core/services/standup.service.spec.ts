@@ -21,7 +21,7 @@ const myPlan = (date: string, today: string[], more: Partial<DayPlan> = {}): Day
   memberId: 'haiqal', date, notes: [], today: today.map(text => ({ text, source: 'manual' })), blockers: ['Earlier blocker'],
   resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null, ...more
 });
-/** Puts plans of mine for past days in memory. The app can't load them (the backend has no plans), and I have no dummy ones. */
+/** Puts plans of mine for past days in memory, as if loaded from the backend (I have no dummy ones). */
 const seedMyPlans = (service: StandupService, plans: DayPlan[]) =>
   (service as unknown as { plans: WritableSignal<DayPlan[]> }).plans.update(current => [...current, ...plans]);
 /** My plan for yesterday: two items, one blocker. */
@@ -38,6 +38,35 @@ describe('StandupService', () => {
     service = TestBed.inject(StandupService);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('loads my saved plans, then saves every change to the backend', async () => {
+    const today = service.myStandup().date;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? Response.json({ saved: true }) : Response.json([myPlan(today, ['Saved earlier'])]));
+    vi.stubGlobal('fetch', fetch);
+
+    await service.loadMyPlans();
+    expect(fetch.mock.calls[0][0]).toMatch(/^\/plans\?member=haiqal&from=\d{4}-\d{2}-\d{2}$/);
+    expect(service.myStandup().today.map(i => i.text)).toEqual(['Saved earlier']);
+
+    service.addItem('today', 'Added now');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const [url, init] = fetch.mock.calls[1];
+    expect([url, init?.method]).toEqual(['/plans', 'PUT']);
+    expect(JSON.parse(init!.body as string).today.map((i: { text: string }) => i.text)).toEqual(['Saved earlier', 'Added now']);
+    expect(service.planSaved()).toBe(true);
+  });
+
+  it('never saves when my plans could not be loaded, so a saved plan is not overwritten', async () => {
+    const fetch = vi.fn(async () => { throw new TypeError('backend down'); });
+    vi.stubGlobal('fetch', fetch);
+
+    await service.loadMyPlans();
+    service.addItem('today', 'Added offline');
+    await vi.waitFor(() => expect(service.planSaved()).toBe(false));
+    expect(fetch).toHaveBeenCalledTimes(1); // the load only
+    expect(service.myStandup().today.map(i => i.text)).toEqual(['Added offline']); // kept in the page
+  });
 
   it('starts with my standup as an unsubmitted draft', () => {
     expect(service.myStandup().submittedAt).toBeNull();

@@ -11,8 +11,13 @@ import { StandupService } from '../../core/services/standup.service';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SidebarComponent {
-  private readonly standup = inject(StandupService);
+  protected readonly standup = inject(StandupService);
   protected readonly me = this.standup.me;
+  protected readonly people = this.standup.people;
+
+  protected switchUser(event: Event): void {
+    this.standup.switchUser((event.target as HTMLSelectElement).value);
+  }
   protected readonly navigationItems: NavigationItem[] = [
     { id: 'dashboard', icon: 'bi-grid-1x2-fill', label: 'My standup', route: '/dashboard' },
     { id: 'standup', icon: 'bi-people-fill', label: 'Team board', route: '/standup' },
