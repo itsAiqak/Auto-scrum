@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { TiltDirective } from '../../shared/directives/tilt.directive';
 
 export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
 
@@ -19,7 +18,6 @@ const MAX_VISIBLE = 3;
   selector: 'app-standup-note-card',
   templateUrl: './standup-note-card.html',
   styleUrl: './standup-note-card.scss',
-  imports: [TiltDirective],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StandupNoteCardComponent {
