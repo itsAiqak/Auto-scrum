@@ -5,11 +5,11 @@ import { addWorkdays } from '../../shared/utils/workday';
 // `day` is a workday offset from the latest workday: 0 = today, 1 = yesterday, ...
 
 export const MOCK_MEMBERS: Member[] = [
-  // The 2nd email is the real `git config user.email`, so pushes sent by the AutoScrum extension land on My Standup.
-  { id: 'haiqal', name: 'Haiqal', initials: 'HQ', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#7050e8', gitEmails: ['haiqal@example.com', 'haiqal.hazhari@tmrnd.com.my'] },
-  { id: 'aina', name: 'Aina Rahman', initials: 'AR', role: 'Backend Developer', team: 'Backend', avatarColor: '#dc1bb9', gitEmails: ['aina@example.com'] },
-  { id: 'farid', name: 'Farid Ismail', initials: 'FI', role: 'Backend Developer', team: 'Backend', avatarColor: '#3534df', gitEmails: ['farid@example.com'] },
-  { id: 'meiling', name: 'Mei Ling Tan', initials: 'ML', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#277d78', gitEmails: ['meiling@example.com'] }
+  // The real `git config user.email`s of the team's demo machines, so pushes sent by the AutoScrum extension land on My Standup.
+  { id: 'haiqal', name: 'Haiqal', initials: 'HQ', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#7050e8', gitEmails: ['haiqal@example.com', 'haiqal.hazhari@tmrnd.com.my', 'akmalizudin@tmrnd.com.my'] },
+  { id: 'aina', name: 'Aina Rahman', initials: 'AR', role: 'Backend Developer', team: 'Backend', avatarColor: '#dc1bb9', gitEmails: ['aina@example.com'], demo: true },
+  { id: 'farid', name: 'Farid Ismail', initials: 'FI', role: 'Backend Developer', team: 'Backend', avatarColor: '#3534df', gitEmails: ['farid@example.com'], demo: true },
+  { id: 'meiling', name: 'Mei Ling Tan', initials: 'ML', role: 'Frontend Developer', team: 'Frontend', avatarColor: '#277d78', gitEmails: ['meiling@example.com'], demo: true }
 ];
 
 type MockCommit = [memberId: string, day: number, time: string, repo: string, branch: string, message: string, filesChanged: number];

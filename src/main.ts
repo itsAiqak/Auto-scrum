@@ -5,15 +5,17 @@ import { App } from './app/app';
 import { routes } from './app/app.routes';
 import { PushFeedService } from './app/core/services/push-feed.service';
 import { StandupService } from './app/core/services/standup.service';
+import { RecapService } from './app/core/services/recap.service';
 
 bootstrapApplication(App, {
   providers: [
     provideRouter(routes),
-    // My real pushes and saved plans from the NestJS backend, not awaited so the page opens straight away. Not in unit tests.
+    // My real pushes from the NestJS backend, not awaited so the page opens straight away. Not in unit tests.
     provideAppInitializer(() => {
       const standup = inject(StandupService);
       void inject(PushFeedService).connect(standup.me.gitEmails);
-      void standup.connect();
+      // AI recap of yesterday from the backend's local LLM; takes 10–20 s.
+      void inject(RecapService).load(standup.me.gitEmails, standup.myStandup().yesterdayDate);
     })
   ]
 }).catch(err => console.error(err));

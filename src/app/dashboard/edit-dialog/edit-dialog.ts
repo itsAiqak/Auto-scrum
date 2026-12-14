@@ -34,6 +34,7 @@ export class EditDialogComponent {
   protected readonly list = signal<PlanList>('today');
   protected readonly config = computed(() => CONFIG[this.list()]);
   protected readonly summarize = summarizeCommit;
+  protected readonly aiSuggestions = computed(() => this.standup.mySuggestions().some(s => s.source === 'ai'));
 
   protected readonly items = computed(() => {
     const standup = this.mine();

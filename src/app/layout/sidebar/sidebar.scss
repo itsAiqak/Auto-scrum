@@ -21,6 +21,7 @@
 .today-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .today-box li { display: flex; align-items: center; gap: 8px; color: #ffffffd9; }
 .today-box li b { margin-left: auto; color: #fff; }
+.demo-note { margin: 10px 0 0; color: #ffffffb3; font-size: 11px; font-style: italic; cursor: help; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 
 @media (max-width: 1000px) {

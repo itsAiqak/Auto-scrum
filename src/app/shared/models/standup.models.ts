@@ -9,6 +9,8 @@ export type Member = {
   team: string;
   avatarColor: string;
   gitEmails: string[];
+  /** Made-up teammate (dummy data): labelled "Demo" wherever shown. Drop once the backend has real members. */
+  demo?: boolean;
 };
 
 export type Commit = {
@@ -27,7 +29,8 @@ export type Commit = {
 };
 
 /** manual = typed, suggested = from git activity, carried = unfinished item from the previous plan. */
-export type PlanSource = 'suggested' | 'manual' | 'carried';
+/** 'suggested' = from git (dummy data only for now), 'ai' = from the local AI (GET /recap). */
+export type PlanSource = 'suggested' | 'manual' | 'carried' | 'ai';
 
 export type PlanItem = {
   text: string;

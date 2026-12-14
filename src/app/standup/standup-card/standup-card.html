@@ -1,7 +1,7 @@
 <article class="standup-card" [class.blocked]="isBlocked()">
   <header class="card-head">
     <span class="avatar" [style.background]="standup().member.avatarColor">{{ standup().member.initials }}</span>
-    <div class="who"><h3>{{ standup().member.name }}</h3><p>{{ standup().member.role }}</p></div>
+    <div class="who"><h3>{{ standup().member.name }}@if (standup().member.demo) { <span class="pill pill-neutral demo" title="Made-up teammate for the demo, not real data">Demo</span> }</h3><p>{{ standup().member.role }}</p></div>
     @if (isBlocked()) { <span class="pill pill-danger"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Blocked</span> }
     @else if (!standup().submittedAt) { <span class="pill pill-warning">Not submitted</span> }
     @else { <span class="pill pill-success"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ standup().submittedAt }}</span> }
@@ -57,6 +57,7 @@
         @for (item of standup().today; track item.text) {
           <li>{{ item.text }}
             @if (item.source === 'suggested') { <span class="tag" title="Suggested from git activity">from git</span> }
+            @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
             @if (item.source === 'carried') { <span class="tag carried" title="Not finished yesterday">carried over</span> }
           </li>
         }

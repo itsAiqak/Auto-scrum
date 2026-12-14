@@ -1,0 +1,50 @@
+import { TestBed } from '@angular/core/testing';
+import { DailyRecap } from '../../shared/models/recap.models';
+import { RecapService } from './recap.service';
+
+const recap = (overrides: Partial<DailyRecap> = {}): DailyRecap => ({
+  date: '2026-12-14',
+  completedWork: [{ title: 'Built the timer', description: '', project: 'app', filesChanged: 3, completedAt: '2026-12-14T03:40:00Z', commits: ['a'] }],
+  blockers: ['Design sign-off'],
+  todayFocus: 'Finish the timer',
+  suggestions: ['Open the PR'],
+  source: 'llm',
+  ...overrides
+});
+
+describe('RecapService', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('joins the recaps of all my git emails; 404 means an email the backend doesn\'t know', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.includes('work') ? Response.json(recap()) : url.includes('home') ? Response.json(recap({ source: 'fallback', todayFocus: '', suggestions: ['Open the PR', 'Reply on review'] })) : new Response(null, { status: 404 })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const service = TestBed.inject(RecapService);
+    await service.load(['me@work.com', 'me@home.com', 'old@mail.com'], '2026-12-14');
+    expect(fetch.mock.calls[0][0]).toBe('/recap?email=me%40work.com&date=2026-12-14');
+    const merged = service.recap()!;
+    expect(merged.completedWork.length).toBe(2);
+    expect(merged.suggestions).toEqual(['Open the PR', 'Reply on review']);
+    expect(merged.blockers).toEqual(['Design sign-off']);
+    expect(merged.todayFocus).toBe('Finish the timer');
+    expect(merged.source).toBe('llm');
+    expect(service.status()).toBe('ready');
+  });
+
+  it("is unavailable when the backend answers without its AI (fallback)", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(recap({ source: 'fallback' }))));
+    const service = TestBed.inject(RecapService);
+    expect(service.status()).toBe('loading');
+    await service.load(['me@work.com'], '2026-12-14');
+    expect(service.status()).toBe('unavailable');
+  });
+
+  it('stays empty when the backend is down', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const service = TestBed.inject(RecapService);
+    await service.load(['me@work.com'], '2026-12-14');
+    expect(service.recap()).toBeNull();
+    expect(service.status()).toBe('unavailable');
+  });
+});

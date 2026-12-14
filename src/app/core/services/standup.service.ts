@@ -4,7 +4,7 @@ import { addWorkdays, latestWorkday } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
 import { MOCK_CURRENT_USER_ID, MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
 import { PushFeedService } from './push-feed.service';
-import { PLANS_API_URL } from '../api';
+import { RecapService } from './recap.service';
 
 export const ALL_TEAMS = 'All';
 
@@ -18,9 +18,9 @@ export class StandupService {
   readonly latestDate = latestWorkday();
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
-  // The app follows the NestJS backend as it is, and it has no members or login: members are dummy data and
+  // The app follows the NestJS backend as it is, and it has no members, login or plans: members are dummy data and
   // `me` is the dummy current user. Teammates' plans and commits are dummy too. Mine are real: pushes through the
-  // AutoScrum extension (PushFeedService), and plans typed here, saved to the backend's /plans (`connect()`).
+  // AutoScrum extension (PushFeedService), and plans typed here (in memory only).
   private readonly members: Member[] = MOCK_MEMBERS;
   readonly me: Member = this.members.find(m => m.id === MOCK_CURRENT_USER_ID)!;
   /** Teammates' dummy data, never mine: no dummy plan of mine can show up or be saved as mine. */
@@ -29,6 +29,10 @@ export class StandupService {
   /** Dummy commits plus the real ones pushed through the AutoScrum VS Code extension. */
   private readonly commits = computed<Commit[]>(() => [...this.mock.commits, ...this.pushFeed.commits()]);
   private readonly plans = signal<DayPlan[]>(this.mock.plans);
+  private readonly recapService = inject(RecapService);
+  /** My AI recap of yesterday (GET /recap); null while it loads or when the backend is down. */
+  readonly myRecap = this.recapService.recap;
+  readonly myRecapStatus = this.recapService.status;
 
   // ---- Scrum settings ----
 
@@ -83,13 +87,17 @@ export class StandupService {
 
   readonly myStandup = computed(() => this.buildStandup(this.me, this.latestDate));
 
-  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then git activity. */
+  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then the AI's. */
   readonly mySuggestions = computed<Suggestion[]>(() => {
     const standup = this.myStandup();
     const carried = standup.planReview.filter(item => !item.done).map((item): Suggestion => ({ text: item.text, source: 'carried' }));
-    const fromGit = (MOCK_SUGGESTIONS[this.me.id] ?? []).map((text): Suggestion => ({ text, source: 'suggested' }));
+    const recap = this.myRecap();
+    // The dummy git ideas only while the backend can't be reached, so they never pass for real ones.
+    const ideas: Suggestion[] = recap
+      ? recap.suggestions.map(text => ({ text, source: 'ai' }))
+      : this.pushFeed.connected() ? [] : (MOCK_SUGGESTIONS[this.me.id] ?? []).map(text => ({ text, source: 'suggested' }));
     const taken = new Set(standup.today.map(item => item.text));
-    return [...carried, ...fromGit].filter(suggestion => {
+    return [...carried, ...ideas].filter(suggestion => {
       if (taken.has(suggestion.text)) return false;
       taken.add(suggestion.text);
       return true;
@@ -211,7 +219,7 @@ export class StandupService {
     );
   }
 
-  /** Adds every current suggestion (carried-over first, then git) to today's plan. */
+  /** Adds every current suggestion (carried-over first, then AI) to today's plan. */
   addAllSuggestions(): void {
     const suggestions = this.mySuggestions();
     if (!suggestions.length) return;
@@ -246,92 +254,18 @@ export class StandupService {
     this.updateMyPlan(plan => ({ ...plan, submittedAt: time }));
   }
 
-  // ---- Saving my plans (backend /plans) ----
-
-  /** False until my saved plans have loaded. Nothing is saved before that, and `connect()` never runs in tests. */
-  private loaded = false;
-  /** Edits made before loading, redone on top of the saved plans so neither is lost. */
-  private readonly earlyEdits: { change: (plan: DayPlan) => DayPlan; date: string }[] = [];
-  /** Days of my plan changed here and not saved yet. */
-  private readonly unsaved = new Set<string>();
-  private saving = Promise.resolve();
-  private retry?: ReturnType<typeof setTimeout>;
-
-  /** Loads my saved plans (as far back as Looking Back goes), then saves every edit. While the backend is down it keeps trying, backing off to once a minute. */
-  async connect(): Promise<void> {
-    for (let delay = 5_000; !(await this.loadMyPlans()); delay = Math.min(delay * 2, 60_000)) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-    this.save();
-  }
-
-  private async loadMyPlans(): Promise<boolean> {
-    try {
-      const from = addWorkdays(this.latestDate, -LOOKING_BACK_WORKDAYS);
-      const response = await fetch(`${PLANS_API_URL}?member=${encodeURIComponent(this.me.id)}&from=${from}`);
-      if (!response.ok) return false;
-      // Stored as whatever client sent it: fill in missing lists so an older or partial plan can't break the page.
-      const saved = ((await response.json()) as Partial<DayPlan>[])
-        .filter(plan => typeof plan.date === 'string')
-        .map(plan => ({ ...this.emptyPlan(plan.date!), ...plan }));
-      this.plans.update(plans => [...plans.filter(p => p.memberId !== this.me.id), ...saved]);
-      for (const { change, date } of this.earlyEdits.splice(0)) this.applyToMyPlan(change, date);
-      this.loaded = true;
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** PUTs each unsaved day, one request at a time, with the plan as it is when sent. Tries again in 10 s if that fails. */
-  private save(): void {
-    if (!this.loaded) return;
-    this.saving = this.saving.then(async () => {
-      for (const date of this.unsaved) {
-        const plan = this.findPlan(this.me.id, date)!;
-        if (!(await this.put(plan))) {
-          clearTimeout(this.retry);
-          this.retry = setTimeout(() => this.save(), 10_000);
-          return;
-        }
-        // Edited again while saving: the save() queued by that edit sends it.
-        if (this.findPlan(this.me.id, date) === plan) this.unsaved.delete(date);
-      }
-    });
-  }
-
-  private async put(plan: DayPlan): Promise<boolean> {
-    try {
-      const response = await fetch(PLANS_API_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan) });
-      if (!response.ok) console.warn(`Saving the plan for ${plan.date} failed: ${response.status} ${await response.text()}`);
-      return response.ok;
-    } catch {
-      return false;
-    }
-  }
-
   // ---- Helpers ----
 
   private findPlan(memberId: string, date: string): DayPlan | undefined {
     return this.plans().find(p => p.memberId === memberId && p.date === date);
   }
 
-  private emptyPlan(date: string): DayPlan {
-    return { memberId: this.me.id, date, notes: [], today: [], blockers: [], resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null };
-  }
-
-  /** Changes my plan here at once, then saves that day to the backend (after loading, if it hasn't loaded yet). */
+  /** My plans live in memory only: the backend has nothing to save them in, so a refresh loses them. */
   private updateMyPlan(change: (plan: DayPlan) => DayPlan, date = this.latestDate): void {
-    this.applyToMyPlan(change, date);
-    if (!this.loaded) this.earlyEdits.push({ change, date });
-    this.unsaved.add(date);
-    this.save();
-  }
-
-  private applyToMyPlan(change: (plan: DayPlan) => DayPlan, date: string): void {
+    const empty: DayPlan = { memberId: this.me.id, date, notes: [], today: [], blockers: [], resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null };
     this.plans.update(plans => {
       const current = plans.find(p => p.memberId === this.me.id && p.date === date);
-      const updated = change(current ?? this.emptyPlan(date));
+      const updated = change(current ?? empty);
       return current ? plans.map(p => (p === current ? updated : p)) : [...plans, updated];
     });
   }

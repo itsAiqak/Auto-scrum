@@ -5,7 +5,7 @@ import { SidebarComponent } from '../layout/sidebar/sidebar';
 import { TopbarComponent } from '../layout/topbar/topbar';
 import { PlanList, StandupService, summarizeCommit } from '../core/services/standup.service';
 import { ScrumSessionService } from '../core/services/scrum-session.service';
-import { StandupNoteCardComponent } from './standup-note-card/standup-note-card';
+import { NoteGroup, StandupNoteCardComponent } from './standup-note-card/standup-note-card';
 import { MyWorkComponent } from './my-work/my-work';
 import { EditDialogComponent } from './edit-dialog/edit-dialog';
 import { ScrumDialogComponent } from './scrum-dialog/scrum-dialog';
@@ -32,15 +32,26 @@ export class DashboardComponent {
 
   protected readonly yesterday = computed(() => {
     const { yesterday, notes, planReview } = this.mine();
+    // The AI's summary of the commits listed below it, or how far it got. Nothing when there are no commits.
+    const recap = this.standup.myRecap();
+    const status = this.standup.myRecapStatus();
+    const work = recap?.source === 'llm' ? recap.completedWork : [];
+    const ai: NoteGroup[] = !yesterday.length ? []
+      : status === 'loading' ? [{ title: 'AI summary', items: [], ai: true, status: 'The AI is summarising your commits…' }]
+      : status === 'unavailable' ? [{ title: 'AI summary', items: [], ai: true, status: 'AI summary unavailable right now. Your commits are below.' }]
+      : work.length ? [{ title: 'AI summary', items: work.map(w => w.title), details: work.map(w => w.description), ai: true }]
+      : [];
     const commits = yesterday.reduce((total, work) => total + work.commits.length, 0);
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
     const planChip = planReview.length ? [`Plan ${planReview.filter(item => item.done).length}/${planReview.length} done`] : [];
     return {
-      // Every commit, under its branch, then what the coder added by hand.
+      // The AI summary, then every commit under its branch, then what the coder added by hand.
       groups: [
+        ...ai,
         ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)) })),
         ...(notes.length ? [{ title: 'Added by you', items: notes }] : [])
       ],
+      count: commits + notes.length,
       meta: `${commits} ${commits === 1 ? 'commit' : 'commits'}${commits ? ` on ${branches}` : ''}`,
       chips: [...planChip, ...new Set(yesterday.map(work => work.repo))]
     };
@@ -49,11 +60,14 @@ export class DashboardComponent {
   protected readonly today = computed(() => {
     const { today } = this.mine();
     const fromGit = today.filter(item => item.source === 'suggested').length;
+    const fromAi = today.filter(item => item.source === 'ai').length;
     const carried = today.filter(item => item.source === 'carried').length;
     return {
       items: today.map(item => item.text),
       meta: `${today.length} ${today.length === 1 ? 'item' : 'items'}`,
-      chips: [...(carried ? [`${carried} carried over`] : []), ...(fromGit ? [`${fromGit} from git`] : [])]
+      chips: [...(carried ? [`${carried} carried over`] : []), ...(fromAi ? [`${fromAi} from AI`] : []), ...(fromGit ? [`${fromGit} from git`] : [])],
+      // The AI's one-line focus for today, while nothing is planned yet.
+      aiNote: today.length ? '' : (this.standup.myRecap()?.source === 'llm' ? this.standup.myRecap()!.todayFocus : '')
     };
   });
 

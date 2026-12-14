@@ -5,12 +5,22 @@
     <div class="head-text"><h3>{{ title() }}</h3><p>{{ meta() }}</p></div>
   </header>
 
+  @if (aiNote()) {
+    <p class="ai-note"><i class="bi bi-stars" aria-hidden="true"></i> {{ aiNote() }} <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span></p>
+  }
+
   @if (groups().length) {
     @for (group of groups(); track $index) {
-      @if (group.title) { <p class="group-title">{{ group.title }}</p> }
-      <ul class="item-list">
-        @for (item of group.items; track $index) { <li>{{ item }}</li> }
-      </ul>
+      @if (group.title) { <p class="group-title" [class.ai]="group.ai">@if (group.ai) { <i class="bi bi-stars" aria-hidden="true"></i> }{{ group.title }}@if (group.ai) { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }</p> }
+      @if (group.status) {
+        <p class="group-status" role="status">{{ group.status }}</p>
+      } @else {
+        <ul class="item-list" [class.ai]="group.ai">
+          @for (item of group.items; track $index) {
+            <li>{{ item }}@if (group.details?.[$index]; as detail) { <small class="detail">{{ detail }}</small> }</li>
+          }
+        </ul>
+      }
     }
   } @else if (items().length) {
     <ul class="item-list">

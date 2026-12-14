@@ -3,8 +3,12 @@ import { TiltDirective } from '../../shared/directives/tilt.directive';
 
 export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
 
-/** Items under a small heading, e.g. one branch's commits. No title: the items show without a heading. */
-export type NoteGroup = { title: string; items: string[] };
+/**
+ * Items under a small heading, e.g. one branch's commits. No title: the items show without a heading.
+ * `ai`: written by the local AI, so it gets the AI tag. `details[i]`: smaller text under `items[i]`.
+ * `status`: a line shown instead of the items (e.g. while the AI is still writing).
+ */
+export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string };
 
 const MAX_VISIBLE = 3;
 
@@ -28,13 +32,17 @@ export class StandupNoteCardComponent {
   readonly icon = input("bi-card-text");
   /** Optional one-click button shown while the card is empty (e.g. "Use 3 suggestions"). */
   readonly actionLabel = input('');
+  /** Number in the ring, when it shouldn't be every item shown (e.g. not the AI summary lines). */
+  readonly total = input<number | null>(null);
+  /** One AI-written line above the items (e.g. today's focus), shown with the AI tag. */
+  readonly aiNote = input('');
 
   readonly add = output<void>();
   readonly edit = output<void>();
   readonly action = output<void>();
 
   protected readonly count = computed(() =>
-    this.groups().length ? this.groups().reduce((total, group) => total + group.items.length, 0) : this.items().length
+    this.total() ?? (this.groups().length ? this.groups().reduce((total, group) => total + group.items.length, 0) : this.items().length)
   );
   protected readonly visibleItems = computed(() => this.items().slice(0, MAX_VISIBLE));
   protected readonly hiddenCount = computed(() => Math.max(0, this.items().length - MAX_VISIBLE));
