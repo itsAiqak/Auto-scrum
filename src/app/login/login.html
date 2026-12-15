@@ -1,0 +1,117 @@
+<div class="auth-shell">
+  <section class="auth-card surface" aria-labelledby="auth-heading">
+    <div class="brand">
+      <span class="brand-badge" aria-hidden="true"><i class="bi bi-lightning-charge-fill"></i></span>
+      <div>
+        <h1 id="auth-heading">AutoScrum</h1>
+        <p>Daily standup, Git activity, and Jira in one place.</p>
+      </div>
+    </div>
+
+    <div class="segmented mode-switch" role="tablist" aria-label="Authentication mode">
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="mode() === 'login'"
+        [class.active]="mode() === 'login'"
+        (click)="setMode('login')"
+      >
+        Sign in
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="mode() === 'register'"
+        [class.active]="mode() === 'register'"
+        (click)="setMode('register')"
+      >
+        Create account
+      </button>
+    </div>
+
+    @if (error()) {
+      <div class="error-banner" role="alert">
+        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+        <span>{{ error() }}</span>
+      </div>
+    }
+
+    <form class="auth-form" (submit)="submit($event)">
+      @if (mode() === 'register') {
+        <label>
+          <span>Full name</span>
+          <input
+            type="text"
+            name="name"
+            autocomplete="name"
+            placeholder="e.g. Akmal Izudin"
+            [value]="name()"
+            (input)="onInput(name, $event)"
+            required
+          />
+        </label>
+      }
+
+      <label>
+        <span>Email</span>
+        <input
+          type="email"
+          name="email"
+          autocomplete="email"
+          placeholder="you@company.com"
+          [value]="email()"
+          (input)="onInput(email, $event)"
+          required
+        />
+      </label>
+
+      <label>
+        <span>Password</span>
+        <input
+          type="password"
+          name="password"
+          [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+          [attr.placeholder]="mode() === 'register' ? 'At least 8 characters' : 'Enter your password'"
+          [value]="password()"
+          (input)="onInput(password, $event)"
+          required
+        />
+      </label>
+
+      @if (mode() === 'register') {
+        <div class="two-col">
+          <label>
+            <span>Role <small>(optional)</small></span>
+            <input
+              type="text"
+              name="role"
+              placeholder="Backend Developer"
+              [value]="role()"
+              (input)="onInput(role, $event)"
+            />
+          </label>
+          <label>
+            <span>Team <small>(optional)</small></span>
+            <input
+              type="text"
+              name="team"
+              placeholder="Backend"
+              [value]="team()"
+              (input)="onInput(team, $event)"
+            />
+          </label>
+        </div>
+      }
+
+      <button class="btn btn-primary submit-btn" type="submit" [disabled]="submitting()">
+        @if (submitting()) {
+          <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+          <span>{{ mode() === 'login' ? 'Signing in…' : 'Creating account…' }}</span>
+        } @else {
+          <i class="bi" [class]="mode() === 'login' ? 'bi-box-arrow-in-right' : 'bi-person-plus-fill'" aria-hidden="true"></i>
+          <span>{{ mode() === 'login' ? 'Sign in' : 'Create account' }}</span>
+        }
+      </button>
+    </form>
+  </section>
+</div>

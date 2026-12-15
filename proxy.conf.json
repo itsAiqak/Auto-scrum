@@ -1,4 +1,8 @@
 {
+  "/auth": {
+    "target": "http://localhost:3000",
+    "secure": false
+  },
   "/tracker": {
     "target": "http://localhost:3000",
     "secure": false

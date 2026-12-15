@@ -9,11 +9,10 @@ import { PushFeedService } from './push-feed.service';
 import { RecapService } from './recap.service';
 import { PLANS_API_URL } from '../api';
 import { JiraTeamService, teamMembers } from './jira-team.service';
+import { AuthService } from './auth.service';
 
 export const ALL_TEAMS = 'All';
 
-/** localStorage key of who `me` is, picked in the sidebar. */
-const ME_KEY = 'autoscrum.me';
 /** localStorage key of the standup time, set in Settings. */
 const TIME_KEY = 'autoscrum.standupTime';
 const savedStandupTime = () => globalThis.localStorage?.getItem(TIME_KEY) || '09:30';
@@ -37,19 +36,37 @@ export class StandupService {
   readonly latestDate = nextStandupDay();
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
-  // No login: `me` is picked in the sidebar. The team is the Jira project's open sprint (JiraTeamService), or the
-  // made-up demo teammates (Settings, or while Jira can't be reached). Mine is real: pushes through the AutoScrum
-  // extension (PushFeedService), and plans typed here (saved through PUT /plans).
+  private readonly auth = inject(AuthService);
   private readonly jiraTeam = inject(JiraTeamService);
-  /** Who can be `me`: real people only, never a demo teammate. */
-  readonly people = MOCK_MEMBERS.filter(m => !m.demo);
-  /** The board's people: the Jira team once loaded, just the real people while it loads, else the demo team. */
+
+  /** Signed-in user as a board Member; falls back to the mock person when unauthenticated (e.g. unit tests). */
+  get me(): Member {
+    const user = this.auth.user();
+    if (user) return this.auth.toMember(user);
+    const savedId = globalThis.localStorage?.getItem('autoscrum.me');
+    return MOCK_MEMBERS.find(m => !m.demo && m.id === savedId) ?? MOCK_MEMBERS[0];
+  }
+
+  /** Who can appear as a real team member (registered accounts, or mock non-demo people in tests). */
+  get people(): Member[] {
+    if (!this.auth.user()) return MOCK_MEMBERS.filter(m => !m.demo);
+    const byId = new Map<string, Member>();
+    byId.set(this.me.id, this.me);
+    for (const member of this.auth.members()) {
+      const mapped = this.auth.toMember(member);
+      if (!byId.has(mapped.id)) byId.set(mapped.id, mapped);
+    }
+    return [...byId.values()];
+  }
+
+  /** The board's people: the Jira team once loaded, just the real people while it loads, else real + demo teammates. */
   private readonly members = computed<Member[]>(() => {
     const status = this.jiraTeam.status();
     const team = this.jiraTeam.latest();
     // Me first, then the team as Jira lists it (by name).
     if (status === 'ready' && team) return teamMembers(team, this.people).sort((a, b) => Number(b.id === this.me.id) - Number(a.id === this.me.id));
-    return status === 'loading' ? this.people : MOCK_MEMBERS;
+    if (status === 'loading') return this.people;
+    return this.auth.user() ? [...this.people, ...MOCK_MEMBERS.filter(m => m.demo)] : MOCK_MEMBERS;
   });
   /** Where the team comes from: see JiraTeamService.status. */
   readonly jiraStatus = this.jiraTeam.status;
@@ -59,8 +76,6 @@ export class StandupService {
   readonly hasDemo = computed(() => this.members().some(m => m.demo));
   /** Teammates' git emails (not mine), to load their real pushes for the board. */
   readonly teammateEmails = computed(() => this.members().filter(m => m.id !== this.me.id && !m.demo).flatMap(m => m.gitEmails));
-  /** No login (the backend has none): you pick yourself in the sidebar, remembered in this browser. */
-  readonly me: Member = this.people.find(m => m.id === globalThis.localStorage?.getItem(ME_KEY)) ?? this.people[0];
   /** Teammates' dummy data, never mine: no dummy plan of mine can show up or be saved as mine. */
   private readonly mock = buildMockData(this.latestDate, this.me.id);
   private readonly pushFeed = inject(PushFeedService);
@@ -77,12 +92,6 @@ export class StandupService {
   /** My AI recap of yesterday (GET /recap); null while it loads or when the backend is down. */
   readonly myRecap = this.recapService.recap;
   readonly myRecapStatus = this.recapService.status;
-
-  /** Becomes `id` and reloads: `me` is fixed for the page's life (dummy data and the push feed are built from it). */
-  switchUser(id: string): void {
-    localStorage.setItem(ME_KEY, id);
-    location.reload();
-  }
 
   // ---- Scrum settings ----
 

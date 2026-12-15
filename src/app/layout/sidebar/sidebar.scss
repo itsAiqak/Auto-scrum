@@ -17,11 +17,11 @@
 .nav-item.active { background: #ffffff26; color: #fff; }
 .active-dot { width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: #fff; opacity: 0; }
 .nav-item.active .active-dot { opacity: 1; }
-
+.sign-out { margin-top: auto; width: 100%; border: 0; background: transparent; text-align: left; }
 
 @media (max-width: 1000px) {
   .sidebar { width: 76px; padding: 20px 10px; align-items: center; }
-  .profile .name, .profile .role, .profile .switch, .nav-label, .active-dot { display: none; }
+  .profile .name, .profile .role, .nav-label, .active-dot { display: none; }
   .avatar { width: 48px; height: 48px; font-size: 15px; box-shadow: 0 0 0 4px #ffffff33; }
   .nav-item { padding: 12px; justify-content: center; }
 }

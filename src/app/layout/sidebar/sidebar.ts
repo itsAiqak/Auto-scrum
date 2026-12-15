@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NavigationItem } from '../../shared/models/dashboard.models';
 import { StandupService } from '../../core/services/standup.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -12,12 +13,14 @@ import { StandupService } from '../../core/services/standup.service';
 })
 export class SidebarComponent {
   protected readonly standup = inject(StandupService);
+  private readonly auth = inject(AuthService);
   protected readonly me = this.standup.me;
-  protected readonly people = this.standup.people;
 
-  protected switchUser(event: Event): void {
-    this.standup.switchUser((event.target as HTMLSelectElement).value);
+  protected async signOut(): Promise<void> {
+    await this.auth.logout();
+    window.location.assign('/login');
   }
+
   protected readonly navigationItems: NavigationItem[] = [
     { id: 'dashboard', icon: 'bi-grid-1x2-fill', label: 'My standup', route: '/dashboard' },
     { id: 'standup', icon: 'bi-people-fill', label: 'Team board', route: '/standup' },

@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/guards/auth.guard';
 
-// No login page: the backend has no login.
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'standup', loadComponent: () => import('./standup/standup').then(({ StandupComponent }) => StandupComponent) },
-  { path: 'dashboard', loadComponent: () => import('./dashboard/dashboard').then(({ DashboardComponent }) => DashboardComponent) },
-  { path: 'tasks', loadComponent: () => import('./tasks/tasks').then(({ TasksComponent }) => TasksComponent) },
-  { path: 'settings', loadComponent: () => import('./settings/settings').then(({ SettingsComponent }) => SettingsComponent) },
+  { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./login/login').then(({ LoginComponent }) => LoginComponent) },
+  { path: 'standup', canActivate: [authGuard], loadComponent: () => import('./standup/standup').then(({ StandupComponent }) => StandupComponent) },
+  { path: 'dashboard', canActivate: [authGuard], loadComponent: () => import('./dashboard/dashboard').then(({ DashboardComponent }) => DashboardComponent) },
+  { path: 'tasks', canActivate: [authGuard], loadComponent: () => import('./tasks/tasks').then(({ TasksComponent }) => TasksComponent) },
+  { path: 'settings', canActivate: [authGuard], loadComponent: () => import('./settings/settings').then(({ SettingsComponent }) => SettingsComponent) },
   { path: '**', redirectTo: 'dashboard' }
 ];
