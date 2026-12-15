@@ -21,6 +21,103 @@
             <p class="hint">No pushes yet: your repos show here once the AutoScrum extension sends commits.</p>
           }
         </fieldset>
+
+        @if (auth.user(); as user) {
+          <section class="settings-section" aria-labelledby="account-heading">
+            <h3 id="account-heading">Account &amp; Git emails</h3>
+            <div class="meta-grid">
+              <div class="meta-item">
+                <span class="meta-label">Signed in email</span>
+                <strong>{{ user.email }}</strong>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Member ID (for VS Code extension)</span>
+                <div class="copy-row">
+                  <code>{{ user.memberId }}</code>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="copyText('memberId', user.memberId)">
+                    {{ copied() === 'memberId' ? 'Copied' : 'Copy' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <form class="inline-form" (submit)="saveGitEmails($event)">
+              <label>
+                <span>Git &amp; Jira emails <span class="saved" role="status">{{ saved() === 'profile' ? '✓ Saved' : '' }}</span></span>
+                <p class="hint">Comma-separated emails used to match your Git commits and Jira tickets. Your primary email is always included.</p>
+                <div class="input-row">
+                  <input
+                    type="text"
+                    [value]="gitEmailsInput()"
+                    placeholder="you@company.com, personal@example.com"
+                    (input)="onTextInput(gitEmailsInput, $event)"
+                  />
+                  <button type="submit" class="btn btn-soft" [disabled]="savingProfile()">
+                    {{ savingProfile() ? 'Saving…' : 'Save emails' }}
+                  </button>
+                </div>
+              </label>
+              @if (profileError()) {
+                <p class="error-text" role="alert">{{ profileError() }}</p>
+              }
+            </form>
+          </section>
+
+          <section class="settings-section" aria-labelledby="tokens-heading">
+            <h3 id="tokens-heading">VS Code Extension API Tokens</h3>
+            <p class="hint">Generate a personal token and paste it into VS Code via <strong>AutoScrum: Set API Token</strong> so pushed commits and the Standup panel authenticate as you.</p>
+
+            <form class="inline-form" (submit)="createToken($event)">
+              <div class="input-row">
+                <input
+                  type="text"
+                  [value]="tokenLabel()"
+                  placeholder="Token label (e.g. Work MacBook)"
+                  maxlength="100"
+                  (input)="onTextInput(tokenLabel, $event)"
+                />
+                <button type="submit" class="btn btn-primary" [disabled]="creatingToken() || !tokenLabel().trim()">
+                  {{ creatingToken() ? 'Generating…' : 'Generate token' }}
+                </button>
+              </div>
+            </form>
+
+            @if (tokenError()) {
+              <p class="error-text" role="alert">{{ tokenError() }}</p>
+            }
+
+            @if (newlyCreatedToken(); as token) {
+              <div class="token-banner" role="status">
+                <div class="token-banner-head">
+                  <strong>Copy your new API token now — it won't be shown again.</strong>
+                  <button type="button" class="btn btn-soft btn-sm" (click)="copyText('token', token)">
+                    {{ copied() === 'token' ? '✓ Copied' : 'Copy token' }}
+                  </button>
+                </div>
+                <code class="token-value">{{ token }}</code>
+                <p class="hint">In VS Code, open the Command Palette, run <strong>AutoScrum: Set API Token</strong>, and paste this token.</p>
+              </div>
+            }
+
+            <div class="token-list">
+              @for (item of tokens(); track item.id) {
+                <div class="token-row">
+                  <div class="token-info">
+                    <strong>{{ item.label }}</strong>
+                    <span class="token-meta">
+                      <code>{{ item.tokenPrefix }}…</code>
+                      · Created {{ formatDate(item.createdAt) }}
+                      · {{ item.lastUsedAt ? 'Last used ' + formatDate(item.lastUsedAt) : 'Never used' }}
+                    </span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="revokeToken(item.id)">Revoke</button>
+                </div>
+              } @empty {
+                <p class="hint">No API tokens created yet.</p>
+              }
+            </div>
+          </section>
+        }
       </div>
     </section>
   </main>

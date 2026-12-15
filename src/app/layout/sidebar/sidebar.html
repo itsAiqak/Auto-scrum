@@ -3,13 +3,6 @@
     <span class="avatar" [attr.aria-label]="'Signed in as ' + me.name">{{ me.initials }}</span>
     <strong class="name">{{ me.name }}</strong>
     <span class="role">{{ me.role }}</span>
-    <label class="switch" title="No login yet: pick who you are. Remembered in this browser.">
-      <select aria-label="Switch user" (change)="switchUser($event)">
-        @for (person of people; track person.id) {
-          <option [value]="person.id" [selected]="person.id === me.id">{{ person.id === me.id ? 'Not ' + person.name + '? Switch' : person.name }}</option>
-        }
-      </select>
-    </label>
   </div>
 
   <nav class="nav-list">
@@ -21,5 +14,10 @@
       </a>
     }
   </nav>
+
+  <button type="button" class="nav-item sign-out" title="Sign out" (click)="signOut()">
+    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+    <span class="nav-label">Sign out</span>
+  </button>
 
 </aside>

@@ -4,6 +4,7 @@
  * Same origin on purpose: it allows no other origin (no CORS), so the dev server forwards /tracker, /recap, /plans and /jira to
  * http://localhost:3000 (proxy.conf.json). A deployed app needs the same forwarding.
  */
+export const AUTH_API_URL = '/auth';
 export const TRACKER_API_URL = '/tracker';
 /** AI daily recap from the backend's local LLM. */
 export const RECAP_API_URL = '/recap';
