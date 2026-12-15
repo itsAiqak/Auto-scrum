@@ -339,6 +339,11 @@ export class StandupService {
     );
   }
 
+  /** Ticks an item of today's plan as I finish it; tomorrow's Yesterday card starts from it. */
+  setTodayDone(index: number, done: boolean): void {
+    this.updateMyPlan(plan => ({ ...plan, today: plan.today.map((item, i) => (i === index ? { ...item, done } : item)) }));
+  }
+
   submit(): void {
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;

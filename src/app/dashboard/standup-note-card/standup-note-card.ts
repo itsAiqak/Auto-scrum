@@ -31,6 +31,8 @@ export class StandupNoteCardComponent {
   readonly accent = input.required<NoteAccent>();
   readonly meta = input('');
   readonly items = input<string[]>([]);
+  /** `checks[i]`: plain item i has a done tick; clicking it emits `tick` with i. */
+  readonly checks = input<boolean[]>([]);
   /** Shown instead of `items` when given, every item (no "+N more"), except AI groups: first 3, then "+N more". */
   readonly groups = input<NoteGroup[]>([]);
   readonly emptyText = input('Nothing yet');
@@ -52,6 +54,7 @@ export class StandupNoteCardComponent {
   readonly add = output<void>();
   readonly edit = output<void>();
   readonly action = output<void>();
+  readonly tick = output<number>();
 
   protected readonly count = computed(() =>
     this.total() ?? (this.groups().length ? this.groups().reduce((total, group) => total + group.items.length, 0) : this.items().length)

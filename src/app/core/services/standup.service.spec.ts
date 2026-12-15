@@ -111,6 +111,15 @@ describe('StandupService', () => {
     expect(service.mySuggestions().some(s => s.source === 'carried')).toBe(false);
   });
 
+  it('ticks today items as done, leaving the rest alone', () => {
+    service.addItem('today', 'Fix login loop');
+    service.addItem('today', 'Review PR #12');
+    service.setTodayDone(1, true);
+    expect(service.myStandup().today.map(item => item.done)).toEqual([undefined, true]);
+    service.setTodayDone(1, false);
+    expect(service.myStandup().today[1].done).toBe(false);
+  });
+
   it('shows submitted edits on the team board', () => {
     service.addItem('today', '  Build member detail page  ');
     service.addItem('blockers', 'Waiting for repo access');

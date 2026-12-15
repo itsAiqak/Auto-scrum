@@ -101,7 +101,8 @@ export class DashboardComponent {
     return {
       // Jira items saved before stories were shortened read short too.
       items: today.map(item => (item.source === 'jira' ? shortenStory(item.text) : item.text)),
-      meta: `${today.length} ${today.length === 1 ? 'item' : 'items'}`,
+      checks: today.map(item => !!item.done),
+      meta: today.length ? `${today.filter(item => item.done).length}/${today.length} done` : '0 items',
       chips: [...(carried ? [`${carried} carried over`] : []), ...(fromJira ? [`${fromJira} from Jira`] : []), ...(fromAi ? [`${fromAi} from AI`] : []), ...(fromGit ? [`${fromGit} from git`] : [])],
       // The AI's one-line focus for today, while nothing is planned yet.
       aiNote: today.length ? '' : (this.standup.myRecap()?.source === 'llm' ? this.standup.myRecap()!.todayFocus : '')

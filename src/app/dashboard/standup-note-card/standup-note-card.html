@@ -20,7 +20,9 @@
     }
   } @else if (items().length) {
     <ul class="item-list">
-      @for (item of visibleItems(); track $index) { <li>{{ item }}</li> }
+      @for (item of visibleItems(); track $index) {
+        <li [class.checkable]="checks().length" [class.done]="checks()[$index]">@if (checks().length) {<button type="button" class="tick" [attr.aria-pressed]="checks()[$index]" [attr.aria-label]="(checks()[$index] ? 'Mark not done: ' : 'Mark done: ') + item" (click)="tick.emit($index)"><i class="bi" [class]="checks()[$index] ? 'bi-check-circle-fill' : 'bi-circle'" aria-hidden="true"></i></button>}{{ item }}</li>
+      }
     </ul>
     @if (hiddenCount()) {
       <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? 'Show less' : '+' + hiddenCount() + ' more' }}</button>
