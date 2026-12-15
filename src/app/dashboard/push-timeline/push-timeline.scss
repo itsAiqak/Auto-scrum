@@ -1,8 +1,8 @@
 :host { display: block; overflow-x: auto; }
 .timeline { min-width: 520px; }
 
-// Every row is the same grid: branch label + 14 day columns. Children share grid-row 1 so cells, lane and dots overlap.
-.row { display: grid; grid-template-columns: minmax(96px, 150px) repeat(14, minmax(24px, 1fr)); align-items: center; min-height: 46px; }
+// Every row is the same grid: branch label + one column per day (--days). Children share grid-row 1 so cells, lane and dots overlap.
+.row { display: grid; grid-template-columns: minmax(96px, 150px) repeat(var(--days, 15), minmax(24px, 1fr)); align-items: center; min-height: 46px; }
 .row > * { grid-row: 1; }
 .row + .row:not(.header) { border-top: 1px solid var(--border); }
 .header { min-height: 40px; }

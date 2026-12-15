@@ -8,9 +8,6 @@ import { PushTimelineComponent } from '../push-timeline/push-timeline';
 import { PushTrailComponent } from '../push-trail/push-trail';
 import { WorkDialogComponent } from '../work-dialog/work-dialog';
 
-/** Branches not pushed for longer than this hide behind "Show older". */
-const RECENT_DAYS = 14;
-
 /** My Work panel: what I pushed, as branch cards, as a timeline (swimlanes) or as a trail (day by day), with commit details on click. */
 @Component({
   selector: 'app-my-work',
@@ -23,7 +20,9 @@ export class MyWorkComponent {
   protected readonly standup = inject(StandupService);
   protected readonly pushFeed = inject(PushFeedService);
 
-  protected readonly recentDays = RECENT_DAYS;
+  /** How far back all three views go: pushes at most N days ago, so "1d" is today and yesterday. Older branches hide behind "Show older". */
+  protected readonly ranges = [1, 7, 14];
+  protected readonly days = signal(14);
   protected readonly view = signal<'branches' | 'timeline' | 'trail'>('branches');
   /** null = all repos. */
   protected readonly repo = signal<string | null>(null);
@@ -31,13 +30,14 @@ export class MyWorkComponent {
 
   protected readonly repos = this.standup.myRepos;
   protected readonly branches = computed(() => this.standup.myBranches().filter(b => !this.repo() || b.repo === this.repo()));
-  private readonly recent = computed(() => this.branches().filter(b => daysAgo(b.lastPush) <= RECENT_DAYS));
+  private readonly recent = computed(() => this.branches().filter(b => daysAgo(b.lastPush) <= this.days()));
   protected readonly olderCount = computed(() => this.branches().length - this.recent().length);
   protected readonly shown = computed(() => (this.showOlder() ? this.branches() : this.recent()));
-  /** The trail's days, for the chosen repo. */
+  /** The trail's days, for the chosen repo and range. */
   protected readonly trail = computed(() => {
     const repo = this.repo();
     return this.standup.myPushDays()
+      .filter(day => daysAgo(day.date) <= this.days())
       .map(day => ({ date: day.date, commits: repo ? day.commits.filter(c => c.repo === repo) : day.commits }))
       .filter(day => day.commits.length);
   });

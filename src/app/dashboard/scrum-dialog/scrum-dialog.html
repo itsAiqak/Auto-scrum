@@ -17,7 +17,7 @@
   </header>
   <div class="time-bar" [class]="timer().state"><span [style.width.%]="timer().percentLeft"></span></div>
 
-  <app-scrum-script class="script" [standup]="mine()" />
+  <app-scrum-script class="script" [standup]="mine()" [recap]="standup.myRecap()" />
 
   <footer class="dialog-foot">
     <span class="hint">{{ timer().state === 'over' ? "Time's up, wrap it up!" : targetSeconds() + ' seconds each. Keep it short and punctual.' }}</span>

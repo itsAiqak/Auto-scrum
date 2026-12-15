@@ -2,8 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { BranchWork, Commit } from '../../shared/models/standup.models';
 import { isWorkday, toIsoDate } from '../../shared/utils/workday';
 
-const DAYS = 14;
-
 /** Swimlanes: one row per branch, one column per day, a dot on each day with pushes. Shows what was worked on, and when. */
 @Component({
   selector: 'app-push-timeline',
@@ -13,15 +11,18 @@ const DAYS = 14;
 })
 export class PushTimelineComponent {
   readonly branches = input.required<BranchWork[]>();
+  /** Days back from today: one column each, plus today's. */
+  readonly range = input(14);
   readonly open = output<BranchWork>();
 
   protected readonly days = computed(() => {
     const now = new Date();
-    return Array.from({ length: DAYS }, (_, i) => {
-      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DAYS - 1 - i));
+    const count = this.range() + 1;
+    return Array.from({ length: count }, (_, i) => {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (count - 1 - i));
       const iso = toIsoDate(date);
       const label = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-      return { iso, label, weekday: label.charAt(0), day: date.getDate(), weekend: !isWorkday(iso), today: i === DAYS - 1 };
+      return { iso, label, weekday: label.charAt(0), day: date.getDate(), weekend: !isWorkday(iso), today: i === count - 1 };
     });
   });
 
