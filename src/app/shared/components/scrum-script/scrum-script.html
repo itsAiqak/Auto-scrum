@@ -1,7 +1,11 @@
 <section class="part yesterday">
-  <h3>Yesterday</h3>
+  <h3>Yesterday @if (fromAi()) { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }</h3>
   @if (yesterday().length) {
-    <ul>@for (line of yesterday(); track $index) { <li>{{ line }}</li> }</ul>
+    <ul>
+      @for (line of yesterday(); track $index) {
+        <li>{{ line.text }}@if (line.tickets) {<ul class="tickets">@for (ticket of line.tickets; track ticket) { <li [title]="ticket">{{ ticket }}</li> }</ul>}</li>
+      }
+    </ul>
   } @else {
     <p class="empty">Nothing recorded.</p>
   }

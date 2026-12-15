@@ -5,16 +5,22 @@
     <section class="panel surface" aria-labelledby="settings-heading">
       <div class="title-block"><h2 id="settings-heading">Settings</h2><p>Shape your Auto-Scrum workspace.</p></div>
       <div class="settings-form">
-        <label><span>Workspace name</span><input value="Auto Scrum" /></label>
         <label><span>Team board shows</span>
           <select (change)="setTeamSource($event)">
             <option value="jira" [selected]="standup.teamSource === 'jira'">The real team from Jira (open sprint)</option>
             <option value="demo" [selected]="standup.teamSource === 'demo'">Made-up demo teammates</option>
           </select>
         </label>
-        <label><span>Daily standup time</span><input type="time" [value]="standup.standupTime()" (change)="setTime($event)" /></label>
-        <label class="checkbox-label"><input type="checkbox" checked /><span>Email notifications</span></label>
-        <button class="btn btn-primary">Save changes</button>
+        <label><span>Daily standup time <span class="saved" role="status">{{ saved() === 'time' ? '✓ Saved' : '' }}</span></span><input type="time" [value]="standup.standupTime()" (change)="setTime($event)" /></label>
+        <fieldset class="repo-list">
+          <legend>AI summary covers <span class="saved" role="status">{{ saved() === 'repos' ? '✓ Saved' : '' }}</span></legend>
+          <p class="hint">The repos My Standup's AI summary is written from. Unticked repos' commits still show under "Show the commits" and in My Work. Applies the next time My Standup opens.</p>
+          @for (repo of standup.myRepos(); track repo) {
+            <label class="checkbox-label"><input type="checkbox" [checked]="!standup.summarySkip().includes(repo)" (change)="setSummaryRepo(repo, $event)" /><span>{{ repo }}</span></label>
+          } @empty {
+            <p class="hint">No pushes yet: your repos show here once the AutoScrum extension sends commits.</p>
+          }
+        </fieldset>
       </div>
     </section>
   </main>

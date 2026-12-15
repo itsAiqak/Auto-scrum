@@ -26,14 +26,15 @@ export class RecapService {
   readonly status = signal<RecapStatus>('loading');
 
   // shortcut: one try, no retry while the backend is down; refresh the page to try again.
-  /** `notes`: what I typed about that day (extra work not in git), so the summary covers it too. */
-  async load(emails: string[], date: string, notes: string[] = []): Promise<void> {
+  /** `notes`: what I typed about that day (extra work not in git), so the summary covers it too. `skip`: repos it leaves out. */
+  async load(emails: string[], date: string, notes: string[] = [], skip: string[] = []): Promise<void> {
     try {
       const recaps: DailyRecap[] = [];
       for (const email of emails) {
         // The notes go with the first email the backend knows only, so they aren't summarised twice.
         const extra = recaps.length ? '' : notes.map(note => `&notes=${encodeURIComponent(note)}`).join('');
-        const response = await fetch(`${RECAP_API_URL}?email=${encodeURIComponent(email)}&date=${date}${extra}`);
+        const skipped = skip.map(repo => `&skip=${encodeURIComponent(repo)}`).join('');
+        const response = await fetch(`${RECAP_API_URL}?email=${encodeURIComponent(email)}&date=${date}${extra}${skipped}`);
         if (response.status === 404) continue; // nothing pushed from this email yet
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         recaps.push(await response.json());

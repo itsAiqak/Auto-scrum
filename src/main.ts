@@ -19,7 +19,7 @@ bootstrapApplication(App, {
       void standup.loadDayPlans(standup.latestDate);
       // AI recap of yesterday from the backend's local LLM (10–20 s), after my plans so it sees the notes I typed about it.
       const recap = inject(RecapService);
-      void standup.loadMyPlans().then(() => recap.load(standup.me.gitEmails, standup.myStandup().yesterdayDate, standup.myStandup().notes));
+      void standup.loadMyPlans().then(() => recap.load(standup.me.gitEmails, standup.myStandup().yesterdayDate, standup.myStandup().notes, standup.summarySkip()));
       // The team board's people from Jira, then their real pushes.
       const pushFeed = inject(PushFeedService);
       void inject(JiraTeamService).start(standup.latestDate).then(() => pushFeed.loadTeam(standup.teammateEmails()));

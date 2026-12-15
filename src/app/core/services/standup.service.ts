@@ -3,6 +3,7 @@ import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSo
 import { addWorkdays, nextStandupDay } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
 import { ticketItem } from '../../shared/utils/ticket-text';
+import { JiraTicket } from '../../shared/models/recap.models';
 import { MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
 import { PushFeedService } from './push-feed.service';
 import { RecapService } from './recap.service';
@@ -16,6 +17,11 @@ const ME_KEY = 'autoscrum.me';
 /** localStorage key of the standup time, set in Settings. */
 const TIME_KEY = 'autoscrum.standupTime';
 const savedStandupTime = () => globalThis.localStorage?.getItem(TIME_KEY) || '09:30';
+/** localStorage key of the repos the AI summary leaves out, set in Settings. */
+const SUMMARY_SKIP_KEY = 'autoscrum.summarySkip';
+function savedSummarySkip(): string[] {
+  try { return JSON.parse(globalThis.localStorage?.getItem(SUMMARY_SKIP_KEY) ?? '[]'); } catch { return []; }
+}
 
 export type PlanList = 'notes' | 'today' | 'blockers';
 
@@ -28,7 +34,7 @@ export const LOOKING_BACK_WORKDAYS = 10;
 @Injectable({ providedIn: 'root' })
 export class StandupService {
   /** The standup being prepared: today's until an hour after it starts, then the next workday's (fixed for the page's life). */
-  readonly latestDate = nextStandupDay(new Date(), savedStandupTime());
+  readonly latestDate = nextStandupDay();
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
   // No login: `me` is picked in the sidebar. The team is the Jira project's open sprint (JiraTeamService), or the
@@ -138,12 +144,20 @@ export class StandupService {
   /** Me as the board has me: with my Jira account once the team comes from Jira. */
   readonly myStandup = computed(() => this.buildStandup(this.members().find(m => m.id === this.me.id) ?? this.me, this.latestDate));
 
+  /** My Jira tickets now (in progress, flagged), once the Jira team has loaded. */
+  private readonly myJira = computed(() => {
+    const jiraId = this.members().find(m => m.id === this.me.id)?.jiraId;
+    return jiraId ? this.jiraTeam.person(this.latestDate, jiraId) : undefined;
+  });
+
+  /** My Jira tickets flagged as blocked, as blocker lines: offered on the Blockers card while it's empty. */
+  readonly myFlagged = computed(() => (this.myJira()?.flagged ?? []).map(flaggedItem));
+
   /** Ideas for today not yet added: unfinished items from yesterday's plan first, then my Jira tickets in progress, then the AI's. */
   readonly mySuggestions = computed<Suggestion[]>(() => {
     const standup = this.myStandup();
     const carried = standup.planReview.filter(item => !item.done).map((item): Suggestion => ({ text: item.text, source: 'carried' }));
-    const jiraId = this.members().find(m => m.id === this.me.id)?.jiraId;
-    const inProgress = jiraId ? (this.jiraTeam.person(this.latestDate, jiraId)?.inProgress ?? []) : [];
+    const inProgress = this.myJira()?.inProgress ?? [];
     const tickets = inProgress.slice(0, JIRA_TODAY_ITEMS).map((t): Suggestion => ({ text: ticketItem(t), source: 'jira' }));
     const recap = this.myRecap();
     // The dummy git ideas only while the backend can't be reached, so they never pass for real ones.
@@ -157,6 +171,17 @@ export class StandupService {
       return true;
     });
   });
+
+  /** Every repo I pushed to (real pushes only), A to Z. */
+  readonly myRepos = computed(() => [...new Set(this.myBranches().map(b => b.repo))].sort());
+
+  /** Repos the AI summary leaves out (Settings, remembered in this browser). Their commits still show everywhere else. */
+  readonly summarySkip = signal<string[]>(savedSummarySkip());
+
+  setSummaryRepo(repo: string, included: boolean): void {
+    this.summarySkip.update(skip => (included ? skip.filter(r => r !== repo) : [...new Set([...skip, repo])]));
+    localStorage.setItem(SUMMARY_SKIP_KEY, JSON.stringify(this.summarySkip()));
+  }
 
   /** Start time of the daily standup, 'HH:mm' (Settings, remembered in this browser). */
   readonly standupTime = signal(savedStandupTime());
@@ -285,6 +310,13 @@ export class StandupService {
     this.updateMyPlan(plan => ({ ...plan, today: [...plan.today, ...suggestions.map(({ text, source }) => ({ text, source }))] }));
   }
 
+  /** Adds my flagged Jira tickets to my blockers. */
+  addFlaggedBlockers(): void {
+    const flagged = this.myFlagged();
+    if (!flagged.length) return;
+    this.updateMyPlan(plan => ({ ...plan, blockers: [...plan.blockers, ...flagged] }));
+  }
+
   /** Yesterday's blocker still applies: carry it into today. */
   keepBlocker(text: string): void {
     this.updateMyPlan(plan => ({ ...plan, blockers: [...plan.blockers, text], reviewed: { ...plan.reviewed, blockers: true } }));
@@ -305,6 +337,11 @@ export class StandupService {
       plan => ({ ...plan, today: plan.today.map((item, i) => (i === index ? { ...item, done } : item)) }),
       this.myStandup().yesterdayDate
     );
+  }
+
+  /** Ticks an item of today's plan as I finish it; tomorrow's Yesterday card starts from it. */
+  setTodayDone(index: number, done: boolean): void {
+    this.updateMyPlan(plan => ({ ...plan, today: plan.today.map((item, i) => (i === index ? { ...item, done } : item)) }));
   }
 
   submit(): void {
@@ -399,7 +436,7 @@ export class StandupService {
       planReview: reviewPlan(previousPlan, commits),
       notes: plan?.notes ?? [],
       today: plan?.today ?? inProgress.slice(0, JIRA_TODAY_ITEMS).map(t => ({ text: ticketItem(t), source: 'jira' as const })),
-      blockers: plan?.blockers ?? (fromJira ? jira.flagged.map(t => `${t.key} ${t.summary} (flagged in Jira)`) : []),
+      blockers: plan?.blockers ?? (fromJira ? jira.flagged.map(flaggedItem) : []),
       previousBlockers: previousPlan?.blockers ?? [],
       resolvedBlockers: plan?.resolvedBlockers ?? [],
       reviewed: plan?.reviewed ?? { yesterday: false, blockers: false },
@@ -451,6 +488,9 @@ function matchesCommits(text: string, commits: Commit[]): boolean {
   const hits = words.filter(word => pushed.has(word)).length;
   return hits > 0 && hits >= Math.min(2, words.length);
 }
+
+/** A Jira ticket flagged as blocked, as a blocker line. */
+const flaggedItem = (t: JiraTicket) => `${t.key} ${t.summary} (flagged in Jira)`;
 
 /** 'feat(sso): Google OAuth callback' -> 'Google OAuth callback'. A placeholder for a smarter (AI) summary later. */
 export function summarizeCommit(message: string): string {

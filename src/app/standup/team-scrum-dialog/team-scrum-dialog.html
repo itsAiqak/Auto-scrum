@@ -52,7 +52,7 @@
           </p>
         }
       </div>
-      <app-scrum-script [standup]="speaker" />
+      <app-scrum-script [standup]="speaker" [recap]="speaker.member.id === standup.me.id ? standup.myRecap() : null" />
     </div>
 
     <footer class="dialog-foot">

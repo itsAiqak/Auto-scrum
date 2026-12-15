@@ -9,5 +9,8 @@ input:not([type='checkbox']), select { border: 1px solid var(--border); border-r
 input:not([type='checkbox']):focus, select:focus { outline: 2px solid #c3d4fb; border-color: var(--primary); background: var(--surface); }
 input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--primary); }
 .checkbox-label { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 14px; }
-.btn { width: max-content; }
+.saved { margin-left: 6px; color: var(--tertiary); font-weight: 800; }
+.repo-list { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.repo-list legend { margin-bottom: 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.hint { margin: 0 0 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 @media (max-width: 600px) { .page-content { padding: 8px 10px; } .panel { padding: 18px 16px; } }
