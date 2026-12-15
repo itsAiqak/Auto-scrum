@@ -1,8 +1,14 @@
 <!-- No on time / late for now (user request, 2026-11-11); myStats.onTime and HistoryDay.onTime still exist. -->
 <div class="stats">
   <div class="stat">
-    <div class="ring" [style.--value]="stats().planPercent"><span>{{ stats().planPercent }}%</span></div>
-    <div><b>{{ stats().planDone }}/{{ stats().planTotal }}</b><small>Plan items done</small></div>
+    @if (stats().planTotal) {
+      <div class="ring" [style.--value]="stats().planPercent"><span>{{ stats().planPercent }}%</span></div>
+      <div><b>{{ stats().planDone }}/{{ stats().planTotal }}</b><small>Plan items done</small></div>
+    } @else {
+      <!-- "0/0" read like an error before any plan was saved. -->
+      <div class="ring" [style.--value]="0"><span>–</span></div>
+      <div><b>None yet</b><small>Plan items done, from your saved plans</small></div>
+    }
   </div>
   <div class="stat">
     <span class="stat-icon"><i class="bi bi-git" aria-hidden="true"></i></span>

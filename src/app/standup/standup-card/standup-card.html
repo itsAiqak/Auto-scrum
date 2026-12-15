@@ -1,9 +1,10 @@
 <article class="standup-card" [class.blocked]="isBlocked()">
   <header class="card-head">
     <span class="avatar" [style.background]="standup().member.avatarColor">{{ standup().member.initials }}</span>
-    <div class="who"><h3>{{ standup().member.name }}</h3><p>{{ standup().member.role }}</p></div>
+    <div class="who"><h3>{{ standup().member.name }}@if (standup().member.demo) { <span class="pill pill-neutral demo" title="Made-up teammate for the demo, not real data">Demo</span> }</h3><p>{{ standup().member.role }}</p></div>
     @if (isBlocked()) { <span class="pill pill-danger"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Blocked</span> }
-    @else if (!standup().submittedAt) { <span class="pill pill-warning">Not submitted</span> }
+    @else if (!standup().ready) { <span class="pill pill-warning">No plan yet</span> }
+    @else if (!standup().submittedAt) { <span class="pill pill-success"><i class="bi bi-check-lg" aria-hidden="true"></i> Ready</span> }
     @else { <span class="pill pill-success"><i class="bi bi-check-lg" aria-hidden="true"></i> {{ standup().submittedAt }}</span> }
   </header>
 
@@ -32,8 +33,16 @@
         <i class="bi" [class]="showCommits() ? 'bi-chevron-up' : 'bi-chevron-down'" aria-hidden="true"></i>
         {{ showCommits() ? 'Hide commits' : 'Show commits' }}
       </button>
-    } @else if (!standup().notes.length) {
-      <p class="empty">No commits pushed.</p>
+    } @else if (!standup().notes.length && !moved().length) {
+      <p class="empty">No commits pushed{{ standup().jira ? ', no Jira tickets moved' : '' }}.</p>
+    }
+    @if (moved().length) {
+      <ul class="jira-list" aria-label="Jira tickets moved">
+        @for (ticket of moved().slice(0, 4); track ticket.key) {
+          <li><a [href]="ticket.url" target="_blank" rel="noopener" [title]="ticket.summary"><b>{{ ticket.key }}</b> {{ ticket.summary }}</a><span class="tag jira">→ {{ ticket.status }}</span></li>
+        }
+        @if (moved().length > 4) { <li class="more">+{{ moved().length - 4 }} more moved in Jira</li> }
+      </ul>
     }
     @if (standup().notes.length) {
       <ul class="note-list">
@@ -55,12 +64,15 @@
     @if (standup().today.length) {
       <ul class="plan-list">
         @for (item of standup().today; track item.text) {
-          <li>{{ item.text }}
+          <li [class.jira-item]="item.source === 'jira'" [title]="item.source === 'jira' ? item.text : ''"><span class="text">{{ item.text }}</span>
             @if (item.source === 'suggested') { <span class="tag" title="Suggested from git activity">from git</span> }
+            @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
             @if (item.source === 'carried') { <span class="tag carried" title="Not finished yesterday">carried over</span> }
+            @if (item.source === 'jira') { <span class="tag jira" title="A Jira ticket: from their plan, or in progress in Jira while they have no plan">Jira</span> }
           </li>
         }
       </ul>
+      @if (standup().jira?.moreInProgress) { <p class="more">+{{ standup().jira!.moreInProgress }} more in progress in Jira</p> }
     } @else {
       <p class="empty">No plan written yet.</p>
     }

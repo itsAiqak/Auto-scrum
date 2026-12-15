@@ -3,7 +3,15 @@
     "target": "http://localhost:3000",
     "secure": false
   },
+  "/recap": {
+    "target": "http://localhost:3000",
+    "secure": false
+  },
   "/plans": {
+    "target": "http://localhost:3000",
+    "secure": false
+  },
+  "/jira": {
     "target": "http://localhost:3000",
     "secure": false
   }

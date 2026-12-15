@@ -42,7 +42,9 @@
           <li>
             <span>{{ item.text }}
               @if (item.source === 'suggested') { <span class="tag">from git</span> }
+              @if (item.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
               @if (item.source === 'carried') { <span class="tag carried">carried over</span> }
+              @if (item.source === 'jira') { <span class="tag">Jira</span> }
             </span>
             <button class="remove" (click)="standup.removeItem(list(), $index)" aria-label="Remove"><i class="bi bi-trash3" aria-hidden="true"></i></button>
           </li>
@@ -53,13 +55,14 @@
     }
 
     @if (list() === 'today' && standup.mySuggestions().length) {
-      <p class="group-label"><i class="bi bi-magic" aria-hidden="true"></i> Suggestions: unfinished from yesterday, then from git
+      <p class="group-label"><i class="bi bi-magic" aria-hidden="true"></i> Suggestions: unfinished from yesterday, then {{ aiSuggestions() ? 'from the AI' : 'from git' }}
         <button class="add-all" (click)="standup.addAllSuggestions()">Add all ({{ standup.mySuggestions().length }})</button>
       </p>
       <div class="suggestions">
         @for (suggestion of standup.mySuggestions(); track suggestion.text) {
           <button class="suggestion" [class.carried]="suggestion.source === 'carried'" (click)="standup.addItem('today', suggestion.text, suggestion.source)">
             <i class="bi" [class]="suggestion.source === 'carried' ? 'bi-arrow-return-right' : 'bi-plus-lg'" aria-hidden="true"></i> {{ suggestion.text }}
+            @if (suggestion.source === 'ai') { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }
           </button>
         }
       </div>

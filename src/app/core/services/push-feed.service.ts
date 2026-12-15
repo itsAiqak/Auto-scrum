@@ -16,7 +16,7 @@ export type TrackerEvent = {
     /** The whole message: subject, blank line, body. */
     message: string;
     author: { name: string; email: string };
-    /** ISO date-time in UTC ('…Z'). */
+    /** ISO date-time in UTC */
     committedAt: string;
     stats: { files: number; insertions: number; deletions: number };
   };
@@ -48,8 +48,7 @@ export function toCommits(events: TrackerEvent[]): Commit[] {
 
 /**
  * My commits pushed through the AutoScrum extension. StandupService adds them to the dummy data.
- * `GET /tracker/email?email=&page=&limit=` gives them a page at a time (`{ data, pagination }`).
- * No live updates: loaded once (refresh the page for newer ones).
+ * No live updates: `GET /tracker/email?email=` pages the commits of an email, loaded once (refresh the page for newer ones).
  */
 @Injectable({ providedIn: 'root' })
 export class PushFeedService {
@@ -64,7 +63,24 @@ export class PushFeedService {
     }
   }
 
+  /** Teammates' real pushes, for the team board: loaded once (none while the backend is down). */
+  readonly teamCommits = signal<Commit[]>([]);
+
+  async loadTeam(emails: string[]): Promise<void> {
+    const commits = await this.fetchCommits(emails);
+    if (commits) this.teamCommits.set(commits);
+  }
+
   private async load(emails: string[]): Promise<boolean> {
+    const commits = await this.fetchCommits(emails);
+    if (!commits) return false;
+    this.commits.set(commits);
+    this.connected.set(true);
+    return true;
+  }
+
+  /** The commits of these emails, or null when the backend can't be reached. */
+  private async fetchCommits(emails: string[]): Promise<Commit[] | null> {
     try {
       const events: TrackerEvent[] = [];
       for (const email of emails) {
@@ -72,17 +88,15 @@ export class PushFeedService {
         for (let page = 1, pages = 1; page <= pages; page++) {
           const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}&limit=100&page=${page}`);
           if (response.status === 404) break; // nothing pushed from this email yet
-          if (!response.ok) return false;
+          if (!response.ok) return null;
           const body: { data: TrackerEvent[]; pagination: { totalPages: number } } = await response.json();
           events.push(...body.data);
           pages = body.pagination.totalPages;
         }
       }
-      this.commits.set(toCommits(events));
-      this.connected.set(true);
-      return true;
+      return toCommits(events);
     } catch {
-      return false;
+      return null;
     }
   }
 }

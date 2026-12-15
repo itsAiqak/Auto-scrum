@@ -1,34 +1,82 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { BranchWork, Commit, DayPlan, HistoryDay, Member, PlanReviewItem, PlanSource, PushDay, Standup, Suggestion, WorkItem } from '../../shared/models/standup.models';
-import { addWorkdays, latestWorkday } from '../../shared/utils/workday';
+import { addWorkdays, nextStandupDay } from '../../shared/utils/workday';
 import { SPEAKING_TARGET_SECONDS } from '../../shared/utils/stopwatch';
-import { MOCK_CURRENT_USER_ID, MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
+import { ticketItem } from '../../shared/utils/ticket-text';
+import { MOCK_HISTORY_DAYS, MOCK_MEMBERS, MOCK_SUGGESTIONS, buildMockData } from '../data/standup.mock';
 import { PushFeedService } from './push-feed.service';
+import { RecapService } from './recap.service';
 import { PLANS_API_URL } from '../api';
+import { JiraTeamService, teamMembers } from './jira-team.service';
 
 export const ALL_TEAMS = 'All';
 
+/** localStorage key of who `me` is, picked in the sidebar. */
+const ME_KEY = 'autoscrum.me';
+/** localStorage key of the standup time, set in Settings. */
+const TIME_KEY = 'autoscrum.standupTime';
+const savedStandupTime = () => globalThis.localStorage?.getItem(TIME_KEY) || '09:30';
+
 export type PlanList = 'notes' | 'today' | 'blockers';
+
+/** Jira tickets in progress shown as a teammate's Today; the rest is a "+N more in Jira" count. */
+const JIRA_TODAY_ITEMS = 3;
 
 /** How far Looking Back goes: two weeks of workdays. */
 export const LOOKING_BACK_WORKDAYS = 10;
 
 @Injectable({ providedIn: 'root' })
 export class StandupService {
-  readonly latestDate = latestWorkday();
+  /** The standup being prepared: today's until an hour after it starts, then the next workday's (fixed for the page's life). */
+  readonly latestDate = nextStandupDay(new Date(), savedStandupTime());
   readonly oldestDate = addWorkdays(this.latestDate, -MOCK_HISTORY_DAYS);
 
-  // The app follows the NestJS backend as it is, and it has no members or login: members are dummy data and
-  // `me` is the dummy current user. Teammates' plans and commits are dummy too. Mine are real: pushes through the
-  // AutoScrum extension (PushFeedService), and plans typed here, saved to the backend's /plans (`connect()`).
-  private readonly members: Member[] = MOCK_MEMBERS;
-  readonly me: Member = this.members.find(m => m.id === MOCK_CURRENT_USER_ID)!;
+  // No login: `me` is picked in the sidebar. The team is the Jira project's open sprint (JiraTeamService), or the
+  // made-up demo teammates (Settings, or while Jira can't be reached). Mine is real: pushes through the AutoScrum
+  // extension (PushFeedService), and plans typed here (saved through PUT /plans).
+  private readonly jiraTeam = inject(JiraTeamService);
+  /** Who can be `me`: real people only, never a demo teammate. */
+  readonly people = MOCK_MEMBERS.filter(m => !m.demo);
+  /** The board's people: the Jira team once loaded, just the real people while it loads, else the demo team. */
+  private readonly members = computed<Member[]>(() => {
+    const status = this.jiraTeam.status();
+    const team = this.jiraTeam.latest();
+    // Me first, then the team as Jira lists it (by name).
+    if (status === 'ready' && team) return teamMembers(team, this.people).sort((a, b) => Number(b.id === this.me.id) - Number(a.id === this.me.id));
+    return status === 'loading' ? this.people : MOCK_MEMBERS;
+  });
+  /** Where the team comes from: see JiraTeamService.status. */
+  readonly jiraStatus = this.jiraTeam.status;
+  readonly teamSource = this.jiraTeam.source;
+  readonly jiraProject = computed(() => this.jiraTeam.latest()?.project ?? '');
+  /** True when the board shows made-up teammates (labelled "Demo"). */
+  readonly hasDemo = computed(() => this.members().some(m => m.demo));
+  /** Teammates' git emails (not mine), to load their real pushes for the board. */
+  readonly teammateEmails = computed(() => this.members().filter(m => m.id !== this.me.id && !m.demo).flatMap(m => m.gitEmails));
+  /** No login (the backend has none): you pick yourself in the sidebar, remembered in this browser. */
+  readonly me: Member = this.people.find(m => m.id === globalThis.localStorage?.getItem(ME_KEY)) ?? this.people[0];
   /** Teammates' dummy data, never mine: no dummy plan of mine can show up or be saved as mine. */
   private readonly mock = buildMockData(this.latestDate, this.me.id);
   private readonly pushFeed = inject(PushFeedService);
-  /** Dummy commits plus the real ones pushed through the AutoScrum VS Code extension. */
-  private readonly commits = computed<Commit[]>(() => [...this.mock.commits, ...this.pushFeed.commits()]);
+  /** Dummy commits plus the real ones pushed through the AutoScrum VS Code extension (mine and teammates'). */
+  private readonly commits = computed<Commit[]>(() => [...this.mock.commits, ...this.pushFeed.commits(), ...this.pushFeed.teamCommits()]);
   private readonly plans = signal<DayPlan[]>(this.mock.plans);
+  /** False once a change to my plan couldn't be saved (backend down): it then lives in this page only. */
+  readonly planSaved = signal(true);
+  /** Saving only starts after my saved plans are loaded, so a fresh page never overwrites them. */
+  private plansLoaded = false;
+  /** The load, then saves, one after another: an older version of a plan never lands after a newer one. */
+  private saving: Promise<void> = Promise.resolve();
+  private readonly recapService = inject(RecapService);
+  /** My AI recap of yesterday (GET /recap); null while it loads or when the backend is down. */
+  readonly myRecap = this.recapService.recap;
+  readonly myRecapStatus = this.recapService.status;
+
+  /** Becomes `id` and reloads: `me` is fixed for the page's life (dummy data and the push feed are built from it). */
+  switchUser(id: string): void {
+    localStorage.setItem(ME_KEY, id);
+    location.reload();
+  }
 
   // ---- Scrum settings ----
 
@@ -42,7 +90,7 @@ export class StandupService {
   readonly selectedDate = signal(this.latestDate);
   readonly selectedTeam = signal(ALL_TEAMS);
 
-  readonly teams = [ALL_TEAMS, ...new Set(this.members.map(m => m.team))];
+  readonly teams = computed(() => [ALL_TEAMS, ...new Set(this.members().map(m => m.team))]);
   readonly yesterdayDate = computed(() => addWorkdays(this.selectedDate(), -1));
   readonly canGoBack = computed(() => this.selectedDate() > this.oldestDate);
   readonly canGoForward = computed(() => this.selectedDate() < this.latestDate);
@@ -50,7 +98,7 @@ export class StandupService {
 
   readonly board = computed<Standup[]>(() => {
     const team = this.selectedTeam();
-    return this.members
+    return this.members()
       .filter(member => team === ALL_TEAMS || member.team === team)
       .map(member => this.buildStandup(member, this.selectedDate()));
   });
@@ -60,7 +108,7 @@ export class StandupService {
     const commits = board.flatMap(s => s.yesterday.flatMap(w => w.commits));
     return {
       members: board.length,
-      submitted: board.filter(s => s.submittedAt).length,
+      ready: board.filter(s => s.ready).length,
       commits: commits.length,
       repos: new Set(commits.map(c => c.repo)).size,
       blocked: board.filter(s => s.blockers.length > 0).length
@@ -68,36 +116,55 @@ export class StandupService {
   });
 
   previousDay(): void {
-    if (this.canGoBack()) this.selectedDate.update(date => addWorkdays(date, -1));
+    if (this.canGoBack()) this.showDay(addWorkdays(this.selectedDate(), -1));
   }
 
   nextDay(): void {
-    if (this.canGoForward()) this.selectedDate.update(date => addWorkdays(date, 1));
+    if (this.canGoForward()) this.showDay(addWorkdays(this.selectedDate(), 1));
   }
 
   goToLatest(): void {
-    this.selectedDate.set(this.latestDate);
+    this.showDay(this.latestDate);
+  }
+
+  private showDay(date: string): void {
+    void this.loadDayPlans(date);
+    this.selectedDate.set(date);
+    void this.jiraTeam.load(date); // that day's moved tickets
   }
 
   // ---- My standup (dashboard) ----
 
-  readonly myStandup = computed(() => this.buildStandup(this.me, this.latestDate));
+  /** Me as the board has me: with my Jira account once the team comes from Jira. */
+  readonly myStandup = computed(() => this.buildStandup(this.members().find(m => m.id === this.me.id) ?? this.me, this.latestDate));
 
-  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then git activity. */
+  /** Ideas for today not yet added: unfinished items from yesterday's plan first, then my Jira tickets in progress, then the AI's. */
   readonly mySuggestions = computed<Suggestion[]>(() => {
     const standup = this.myStandup();
     const carried = standup.planReview.filter(item => !item.done).map((item): Suggestion => ({ text: item.text, source: 'carried' }));
-    const fromGit = (MOCK_SUGGESTIONS[this.me.id] ?? []).map((text): Suggestion => ({ text, source: 'suggested' }));
+    const jiraId = this.members().find(m => m.id === this.me.id)?.jiraId;
+    const inProgress = jiraId ? (this.jiraTeam.person(this.latestDate, jiraId)?.inProgress ?? []) : [];
+    const tickets = inProgress.slice(0, JIRA_TODAY_ITEMS).map((t): Suggestion => ({ text: ticketItem(t), source: 'jira' }));
+    const recap = this.myRecap();
+    // The dummy git ideas only while the backend can't be reached, so they never pass for real ones.
+    const ideas: Suggestion[] = recap
+      ? recap.suggestions.map(text => ({ text, source: 'ai' }))
+      : this.pushFeed.connected() ? [] : (MOCK_SUGGESTIONS[this.me.id] ?? []).map(text => ({ text, source: 'suggested' }));
     const taken = new Set(standup.today.map(item => item.text));
-    return [...carried, ...fromGit].filter(suggestion => {
+    return [...carried, ...tickets, ...ideas].filter(suggestion => {
       if (taken.has(suggestion.text)) return false;
       taken.add(suggestion.text);
       return true;
     });
   });
 
-  /** Start time of the daily standup, 'HH:mm' (editable in Settings). */
-  readonly standupTime = signal('09:30');
+  /** Start time of the daily standup, 'HH:mm' (Settings, remembered in this browser). */
+  readonly standupTime = signal(savedStandupTime());
+
+  setStandupTime(value: string): void {
+    localStorage.setItem(TIME_KEY, value);
+    this.standupTime.set(value);
+  }
 
   /** Yesterday's blockers I haven't kept or resolved yet. */
   readonly pendingBlockers = computed(() => {
@@ -158,9 +225,9 @@ export class StandupService {
   });
 
   readonly teamStatus = computed(() =>
-    this.members.map(member => {
+    this.members().map(member => {
       const plan = this.findPlan(member.id, this.latestDate);
-      return { member, submittedAt: plan?.submittedAt ?? null, blocked: (plan?.blockers.length ?? 0) > 0 };
+      return { member, submittedAt: plan?.submittedAt ?? null, ready: isReady(plan), blocked: (plan?.blockers.length ?? 0) > 0 };
     })
   );
 
@@ -191,7 +258,7 @@ export class StandupService {
 
   /** Who wrote a commit: the git author name when the source sent it, else the team member with that email, else the email. */
   authorOf(commit: Commit): { name: string; initials: string; email: string } {
-    const name = commit.authorName || this.members.find(m => m.gitEmails.includes(commit.authorEmail))?.name || commit.authorEmail;
+    const name = commit.authorName || this.members().find(m => m.gitEmails.includes(commit.authorEmail))?.name || commit.authorEmail;
     const words = name.split(/[\s@._-]+/).filter(Boolean);
     return { name, initials: words.slice(0, 2).map(word => word[0].toUpperCase()).join(''), email: commit.authorEmail };
   }
@@ -211,7 +278,7 @@ export class StandupService {
     );
   }
 
-  /** Adds every current suggestion (carried-over first, then git) to today's plan. */
+  /** Adds every current suggestion (carried-over first, then AI) to today's plan. */
   addAllSuggestions(): void {
     const suggestions = this.mySuggestions();
     if (!suggestions.length) return;
@@ -246,68 +313,54 @@ export class StandupService {
     this.updateMyPlan(plan => ({ ...plan, submittedAt: time }));
   }
 
-  // ---- Saving my plans (backend /plans) ----
-
-  /** False until my saved plans have loaded. Nothing is saved before that, and `connect()` never runs in tests. */
-  private loaded = false;
-  /** Edits made before loading, redone on top of the saved plans so neither is lost. */
-  private readonly earlyEdits: { change: (plan: DayPlan) => DayPlan; date: string }[] = [];
-  /** Days of my plan changed here and not saved yet. */
-  private readonly unsaved = new Set<string>();
-  private saving = Promise.resolve();
-  private retry?: ReturnType<typeof setTimeout>;
-
-  /** Loads my saved plans (as far back as Looking Back goes), then saves every edit. While the backend is down it keeps trying, backing off to once a minute. */
-  async connect(): Promise<void> {
-    for (let delay = 5_000; !(await this.loadMyPlans()); delay = Math.min(delay * 2, 60_000)) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-    this.save();
+  /** Loads my saved plans: Looking Back's two weeks and today. Saves wait for it; a plan changed meanwhile wins. */
+  loadMyPlans(): Promise<void> {
+    return (this.saving = this.saving.then(async () => {
+      try {
+        const from = addWorkdays(this.latestDate, -LOOKING_BACK_WORKDAYS);
+        const response = await fetch(`${PLANS_API_URL}?member=${encodeURIComponent(this.me.id)}&from=${from}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const saved: DayPlan[] = await response.json();
+        this.plans.update(plans => {
+          const edited = new Set(plans.filter(p => p.memberId === this.me.id).map(p => p.date));
+          return [...plans, ...saved.filter(p => p.memberId === this.me.id && !edited.has(p.date))];
+        });
+        this.plansLoaded = true;
+      } catch {
+        this.planSaved.set(false);
+      }
+    }));
   }
 
-  private async loadMyPlans(): Promise<boolean> {
+  /**
+   * Loads everyone's saved plan of a day (GET /plans/day), so the board and "ready" show teammates' real plans.
+   * Mine come from loadMyPlans; plans already here (mine, edited, demo) stay.
+   */
+  async loadDayPlans(date: string): Promise<void> {
     try {
-      const from = addWorkdays(this.latestDate, -LOOKING_BACK_WORKDAYS);
-      const response = await fetch(`${PLANS_API_URL}?member=${encodeURIComponent(this.me.id)}&from=${from}`);
-      if (!response.ok) return false;
-      // Stored as whatever client sent it: fill in missing lists so an older or partial plan can't break the page.
-      const saved = ((await response.json()) as Partial<DayPlan>[])
-        .filter(plan => typeof plan.date === 'string')
-        .map(plan => ({ ...this.emptyPlan(plan.date!), ...plan }));
-      this.plans.update(plans => [...plans.filter(p => p.memberId !== this.me.id), ...saved]);
-      for (const { change, date } of this.earlyEdits.splice(0)) this.applyToMyPlan(change, date);
-      this.loaded = true;
-      return true;
+      const response = await fetch(`${PLANS_API_URL}/day?date=${date}`);
+      if (!response.ok) return;
+      const saved: DayPlan[] = await response.json();
+      this.plans.update(plans => {
+        const have = new Set(plans.map(p => `${p.memberId}/${p.date}`));
+        return [...plans, ...saved.filter(p => p.memberId !== this.me.id && !have.has(`${p.memberId}/${p.date}`))];
+      });
     } catch {
-      return false;
+      // Teammates then show as not ready; my own plan doesn't depend on this.
     }
   }
 
-  /** PUTs each unsaved day, one request at a time, with the plan as it is when sent. Tries again in 10 s if that fails. */
-  private save(): void {
-    if (!this.loaded) return;
+  private savePlan(plan: DayPlan): void {
     this.saving = this.saving.then(async () => {
-      for (const date of this.unsaved) {
-        const plan = this.findPlan(this.me.id, date)!;
-        if (!(await this.put(plan))) {
-          clearTimeout(this.retry);
-          this.retry = setTimeout(() => this.save(), 10_000);
-          return;
-        }
-        // Edited again while saving: the save() queued by that edit sends it.
-        if (this.findPlan(this.me.id, date) === plan) this.unsaved.delete(date);
+      // Not loaded (backend down at start): saving now could replace a plan this page never saw.
+      if (!this.plansLoaded) return this.planSaved.set(false);
+      try {
+        const response = await fetch(PLANS_API_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan) });
+        this.planSaved.set(response.ok);
+      } catch {
+        this.planSaved.set(false);
       }
     });
-  }
-
-  private async put(plan: DayPlan): Promise<boolean> {
-    try {
-      const response = await fetch(PLANS_API_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(plan) });
-      if (!response.ok) console.warn(`Saving the plan for ${plan.date} failed: ${response.status} ${await response.text()}`);
-      return response.ok;
-    } catch {
-      return false;
-    }
   }
 
   // ---- Helpers ----
@@ -316,24 +369,14 @@ export class StandupService {
     return this.plans().find(p => p.memberId === memberId && p.date === date);
   }
 
-  private emptyPlan(date: string): DayPlan {
-    return { memberId: this.me.id, date, notes: [], today: [], blockers: [], resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null };
-  }
-
-  /** Changes my plan here at once, then saves that day to the backend (after loading, if it hasn't loaded yet). */
+  /** Changes my plan of a day here, then saves the whole plan to the backend. */
   private updateMyPlan(change: (plan: DayPlan) => DayPlan, date = this.latestDate): void {
-    this.applyToMyPlan(change, date);
-    if (!this.loaded) this.earlyEdits.push({ change, date });
-    this.unsaved.add(date);
-    this.save();
-  }
-
-  private applyToMyPlan(change: (plan: DayPlan) => DayPlan, date: string): void {
-    this.plans.update(plans => {
-      const current = plans.find(p => p.memberId === this.me.id && p.date === date);
-      const updated = change(current ?? this.emptyPlan(date));
-      return current ? plans.map(p => (p === current ? updated : p)) : [...plans, updated];
-    });
+    const empty: DayPlan = { memberId: this.me.id, date, notes: [], today: [], blockers: [], resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null };
+    const plans = this.plans();
+    const current = plans.find(p => p.memberId === this.me.id && p.date === date);
+    const updated = change(current ?? empty);
+    this.plans.set(current ? plans.map(p => (p === current ? updated : p)) : [...plans, updated]);
+    this.savePlan(updated);
   }
 
   private buildStandup(member: Member, date: string): Standup {
@@ -343,6 +386,10 @@ export class StandupService {
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
     const plan = this.findPlan(member.id, date);
     const previousPlan = this.findPlan(member.id, yesterdayDate);
+    const jira = member.jiraId ? this.jiraTeam.person(date, member.jiraId) : undefined;
+    // Teammates who haven't written a plan: their Jira tickets in progress and flagged stand in (now only: Jira has no past state).
+    const fromJira = !plan && member.id !== this.me.id && date === this.latestDate && jira;
+    const inProgress = fromJira ? jira.inProgress : [];
 
     return {
       member,
@@ -351,12 +398,14 @@ export class StandupService {
       yesterday: groupByBranch(commits),
       planReview: reviewPlan(previousPlan, commits),
       notes: plan?.notes ?? [],
-      today: plan?.today ?? [],
-      blockers: plan?.blockers ?? [],
+      today: plan?.today ?? inProgress.slice(0, JIRA_TODAY_ITEMS).map(t => ({ text: ticketItem(t), source: 'jira' as const })),
+      blockers: plan?.blockers ?? (fromJira ? jira.flagged.map(t => `${t.key} ${t.summary} (flagged in Jira)`) : []),
       previousBlockers: previousPlan?.blockers ?? [],
       resolvedBlockers: plan?.resolvedBlockers ?? [],
       reviewed: plan?.reviewed ?? { yesterday: false, blockers: false },
-      submittedAt: plan?.submittedAt ?? null
+      submittedAt: plan?.submittedAt ?? null,
+      ready: isReady(plan),
+      jira: jira ? { moved: jira.moved, moreInProgress: Math.max(0, inProgress.length - JIRA_TODAY_ITEMS) } : null
     };
   }
 }
@@ -386,6 +435,11 @@ function keywords(text: string): string[] {
 }
 
 /** A day's plan items, done as the owner marked them, else as guessed from that day's commits. */
+/** "Submitted" only came from Finish in the scrum dialog, which most never press: a plan for the day counts too. */
+function isReady(plan: DayPlan | undefined): boolean {
+  return !!plan && (!!plan.submittedAt || plan.today.length > 0);
+}
+
 function reviewPlan(plan: DayPlan | undefined, commits: Commit[]): PlanReviewItem[] {
   return (plan?.today ?? []).map(item => ({ text: item.text, done: item.done ?? matchesCommits(item.text, commits), auto: item.done === undefined }));
 }

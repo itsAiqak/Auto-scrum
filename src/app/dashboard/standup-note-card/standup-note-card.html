@@ -1,32 +1,64 @@
-<article class="note-card" [class]="accent()" appTilt>
+<article class="note-card" [class]="accent()">
   <i class="bi watermark" [class]="icon()" aria-hidden="true"></i>
   <header class="card-head">
     <div class="ring" [style.--value]="count() ? 100 : 0"><span>{{ count() }}</span></div>
     <div class="head-text"><h3>{{ title() }}</h3><p>{{ meta() }}</p></div>
   </header>
 
+  @if (aiNote()) {
+    <p class="ai-note"><i class="bi bi-stars" aria-hidden="true"></i> {{ aiNote() }} <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span></p>
+  }
+
   @if (groups().length) {
-    @for (group of groups(); track $index) {
-      @if (group.title) { <p class="group-title">{{ group.title }}</p> }
-      <ul class="item-list">
-        @for (item of group.items; track $index) { <li>{{ item }}</li> }
-      </ul>
+    @for (group of shownGroups(); track $index) { <ng-container [ngTemplateOutlet]="groupView" [ngTemplateOutletContext]="{ $implicit: group }" /> }
+    @if (moreLabel() && (moreGroups().length || links().length)) {
+      <details class="more-details">
+        <summary>{{ moreLabel() }}</summary>
+        @for (group of moreGroups(); track $index) { <ng-container [ngTemplateOutlet]="groupView" [ngTemplateOutletContext]="{ $implicit: group }" /> }
+        @if (links().length) { <div class="chip-row"><ng-container [ngTemplateOutlet]="linkChips" /></div> }
+      </details>
     }
   } @else if (items().length) {
     <ul class="item-list">
       @for (item of visibleItems(); track $index) { <li>{{ item }}</li> }
     </ul>
-    @if (hiddenCount()) { <p class="more">+{{ hiddenCount() }} more</p> }
+    @if (hiddenCount()) {
+      <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? 'Show less' : '+' + hiddenCount() + ' more' }}</button>
+    }
   } @else {
     <p class="empty">{{ emptyText() }}</p>
     @if (actionLabel()) {
-      <button class="action-btn" (click)="action.emit()"><i class="bi bi-magic" aria-hidden="true"></i> {{ actionLabel() }}</button>
+      <button class="action-btn" [class.busy]="actionBusy()" [disabled]="actionBusy()" [attr.aria-busy]="actionBusy()" aria-live="polite" (click)="action.emit()">
+        <i class="bi" [class]="actionBusy() ? 'bi-stars' : 'bi-magic'" aria-hidden="true"></i> {{ actionLabel() }}
+      </button>
     }
   }
 
-  @if (chips().length) {
-    <div class="chip-row">@for (chip of chips(); track chip) { <span class="chip">{{ chip }}</span> }</div>
+  @if (chips().length || (links().length && !moreLabel())) {
+    <div class="chip-row">
+      @if (!moreLabel()) { <ng-container [ngTemplateOutlet]="linkChips" /> }
+      @for (chip of chips(); track chip) { <span class="chip">{{ chip }}</span> }
+    </div>
   }
+
+  <ng-template #groupView let-group>
+    @if (group.title) { <p class="group-title" [class.ai]="group.ai">@if (group.ai) { <i class="bi bi-stars" aria-hidden="true"></i> }{{ group.title }}@if (group.ai) { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }</p> }
+    @if (group.status) {
+      <p class="group-status" role="status">{{ group.status }}</p>
+    } @else {
+      <ul class="item-list" [class.ai]="group.ai">
+        @for (item of group.items; track $index) {
+          <li [attr.title]="group.more ? item : null" [class.checkable]="group.checks" [class.done]="group.checks?.[$index]">@if (group.checks) {<button type="button" class="tick" [attr.aria-pressed]="group.checks[$index]" [attr.aria-label]="(group.checks[$index] ? 'Mark not done: ' : 'Mark done: ') + item" (click)="group.toggle?.($index)"><i class="bi" [class]="group.checks[$index] ? 'bi-check-circle-fill' : 'bi-circle'" aria-hidden="true"></i></button>}{{ item }}@if (group.details?.[$index]; as detail) { <small class="detail" [title]="detail">{{ detail }}</small> }</li>
+        }
+      </ul>
+    }
+  </ng-template>
+
+  <ng-template #linkChips>
+    @for (link of links(); track link.url) {
+      <a class="chip link" [class.done]="link.done" [href]="link.url" target="_blank" rel="noopener" [title]="link.title ?? link.label"><i class="bi bi-ticket-perforated" aria-hidden="true"></i> {{ link.label }}</a>
+    }
+  </ng-template>
 
   <footer class="card-footer">
     <button class="add-btn" (click)="add.emit()" [attr.aria-label]="'Add to ' + title()"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>

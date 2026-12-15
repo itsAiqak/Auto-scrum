@@ -2,7 +2,7 @@
 .branch-card { height: 100%; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface-soft); display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; transition: box-shadow .25s, transform .25s; }
 .branch-card:hover { background: var(--surface); box-shadow: var(--shadow); transform: translateY(-2px); }
 
-.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 10px; }
 h3 { margin: 0; min-width: 0; display: flex; gap: 8px; font-size: 15px; font-weight: 800; }
 h3 > i { color: var(--primary); }
 // Stretched over the whole card, so clicking anywhere opens the commit details.
@@ -10,6 +10,8 @@ h3 > i { color: var(--primary); }
 .open::after { content: ''; position: absolute; inset: 0; }
 .open:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 20px; }
 .repo { flex-shrink: 0; }
+// A narrow card puts the repo under the name rather than breaking the name ("ai-" / "recap"); a very long name is cut.
+h3 .open { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 // Blue dot when pushed today, grey otherwise.
 .pushed { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }

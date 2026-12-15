@@ -8,7 +8,7 @@
 
 .note-card {
   height: 100%;
-  min-height: 250px;
+  min-height: 180px;
   padding: 18px 18px 16px;
   border-radius: 20px;
   background: var(--surface);
@@ -18,17 +18,17 @@
   flex-direction: column;
   position: relative;
   overflow: hidden;
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--lift, 0));
-  transition: transform .5s cubic-bezier(.2, .8, .2, 1), box-shadow .3s;
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
+// Subtle on purpose: a small lift, no tilt (tall cards tilted over the header).
+.note-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: color-mix(in srgb, var(--primary) 25%, var(--border)); }
+.note-card:hover .watermark { opacity: .05; }
 // Big faint icon in the corner so short cards do not look empty.
-.watermark { position: absolute; right: -14px; bottom: 34px; font-size: 130px; line-height: 1; color: var(--text); opacity: .035; pointer-events: none; transform: rotate(-12deg); transition: opacity .3s, transform .5s; }
-.note-card.tilting .watermark { opacity: .06; transform: rotate(-6deg) scale(1.04); }
-.note-card.tilting { --lift: -4px; box-shadow: var(--shadow-hover); transition: transform .08s linear, box-shadow .3s; }
+.watermark { position: absolute; right: -14px; bottom: 34px; font-size: 130px; line-height: 1; color: var(--text); opacity: .035; pointer-events: none; transform: rotate(-12deg); transition: opacity .25s ease; }
 
 // Tinted header strip that runs edge to edge.
 .card-head { display: flex; align-items: center; gap: 14px; margin: -18px -18px 16px; padding: 16px 18px; background: var(--surface-soft); border-bottom: 1px solid var(--border); }
-.item-list, .group-title, .chip-row, .card-footer, .empty, .more, .action-btn { position: relative; }
+.item-list, .group-title, .chip-row, .more-details, .card-footer, .empty, .more, .action-btn { position: relative; }
 .ring { --ring-color: var(--accent); width: 58px; height: 58px; flex-basis: 58px; }
 .ring > span { font-size: 15px; }
 h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
@@ -41,12 +41,37 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .group-title { margin: 14px 0 7px; color: var(--muted); font-size: 11px; font-weight: 800; overflow-wrap: anywhere; }
 .card-head + .group-title { margin-top: 0; }
 .item-list + .item-list { margin-top: 7px; }
-.more { margin: 8px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+// AI-written parts: blue heading and dots, a short description under each item, and a status line while it loads.
+.group-title.ai { color: var(--primary); display: flex; align-items: center; gap: 4px; }
+.group-title.ai .ai-tag { margin-left: 2px; }
+.item-list.ai li::before { background: var(--primary); }
+.item-list li.checkable { padding-left: 22px; }
+.item-list li.checkable::before { display: none; }
+.item-list li.done { color: var(--muted); }
+.tick { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1.2; cursor: pointer; }
+.tick:hover, li.done .tick { color: var(--tertiary); }
+.detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+// The raw work behind the AI summary, folded: one line per item (the full text is its tooltip).
+.more-details { position: relative; margin-top: 14px; }
+.more-details > summary { width: fit-content; cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 800; }
+.more-details > summary:hover { text-decoration: underline; }
+.more-details .item-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-status { position: relative; margin: 0; color: var(--muted); font-size: 12px; font-style: italic; }
+.ai-note { position: relative; margin: 0 0 12px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--primary-soft); color: var(--text); font-size: 12px; line-height: 1.4; }
+.ai-note > .bi { color: var(--primary); }
+.more { width: fit-content; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; font-weight: 800; cursor: pointer; }
+.more:hover { text-decoration: underline; }
 .empty { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 
 .action-btn { margin-top: 12px; width: 100%; border: 1.5px dashed var(--accent); border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); padding: 10px 12px; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .2s, color .2s; }
-.action-btn:hover { background: var(--accent); color: #fff; border-style: solid; }
+.action-btn:hover:not(:disabled) { background: var(--accent); color: #fff; border-style: solid; }
+.action-btn.busy { cursor: progress; border-style: solid; }
+.action-btn.busy .bi { animation: ai-pulse 1s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { opacity: .35; transform: scale(.8) rotate(-12deg); } }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip.link { background: var(--primary-soft); color: var(--primary); box-shadow: none; text-decoration: none; }
+.chip.link:hover { background: var(--primary); color: #fff; }
+.chip.link.done { background: var(--tertiary-soft); color: var(--tertiary); }
 .chip { background: var(--surface-soft); color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); border-radius: var(--radius-pill); padding: 3px 10px; font-size: 11px; font-weight: 700; }
 
 .card-footer { margin-top: auto; padding-top: 16px; display: flex; align-items: center; justify-content: space-between; }
@@ -55,5 +80,6 @@ h3 { margin: 0; color: var(--text); font-size: 18px; font-weight: 800; }
 .btn-soft { padding: 8px 16px; background: var(--accent-soft); color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  .note-card, .note-card.tilting { transition: none; --lift: 0; }
+  .action-btn.busy .bi { animation: none; }
+  .note-card, .note-card:hover { transition: none; transform: none; }
 }

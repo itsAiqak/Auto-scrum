@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PushFeedService, TrackerEvent, toCommit, toCommits } from './push-feed.service';
 
-/** What GET /tracker/email returns: one commit (NestJS backend). */
+/** One event of what GET /tracker/email returns (NestJS backend). */
 function trackerEvent(hash: string, overrides: Partial<TrackerEvent> = {}): TrackerEvent {
   return {
     id: `event-${hash}`,

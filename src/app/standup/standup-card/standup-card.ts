@@ -14,6 +14,7 @@ export class StandupCardComponent {
 
   protected readonly showCommits = signal(false);
   protected readonly commitCount = computed(() => this.standup().yesterday.reduce((total, item) => total + item.commits.length, 0));
+  protected readonly moved = computed(() => this.standup().jira?.moved ?? []);
   protected readonly planDone = computed(() => this.standup().planReview.filter(item => item.done).length);
   protected readonly isBlocked =computed(() => this.standup().blockers.length > 0);
 }

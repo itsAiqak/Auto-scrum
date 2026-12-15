@@ -7,6 +7,7 @@
 .avatar { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 800; box-shadow: 0 0 0 3px #fff, 0 4px 10px #1f2a4426; }
 .who { min-width: 0; flex: 1; }
 h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.demo { margin-left: 6px; padding: 2px 8px; font-size: 10px; vertical-align: middle; cursor: help; }
 .who p { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
 
 .block { background: var(--surface); border-radius: var(--radius-md); padding: 12px 14px; }
@@ -39,3 +40,15 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 .empty { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 .link-button { margin-top: 10px; border: 0; background: transparent; padding: 0; color: var(--primary); font-size: 12px; font-weight: 800; display: flex; gap: 6px; align-items: center; }
+.tag.jira { color: var(--primary); background: var(--primary-soft); }
+.jira-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.jira-list li { display: flex; align-items: flex-start; gap: 6px; }
+.jira-list .tag { margin-left: auto; flex: 0 0 auto; }
+// Jira titles run long: two lines each, the whole title on hover.
+.plan-list .jira-item { display: flex; align-items: flex-start; gap: 6px; }
+.plan-list .jira-item .tag { margin-left: auto; flex: 0 0 auto; }
+.jira-list a, .plan-list .jira-item .text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.jira-list a { color: var(--text); text-decoration: none; }
+.jira-list a:hover, .jira-list a:focus-visible { text-decoration: underline; }
+.jira-list b { color: var(--primary); }
+.more { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
