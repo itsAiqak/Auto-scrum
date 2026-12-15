@@ -1,9 +1,9 @@
 <div class="panel-head">
   <div class="title-block"><h2 id="work-heading">My Work</h2><p>{{ view() === 'trail' ? 'Your pushes day by day, all branches together' : 'Branches you pushed to, newest first' }}</p></div>
   <div class="actions">
-    @if (pushFeed.connected()) {
-      <span class="pill pill-primary" title="Pushes from the AutoScrum VS Code extension, as of when this page opened. Refresh to see newer ones."><i class="bi bi-plug" aria-hidden="true"></i> From VS Code</span>
-    }
+    <span class="pill pill-primary" [title]="pushFeed.connected() ? 'Connected: pushes from the AutoScrum VS Code extension, as of when this page opened. Refresh to see newer ones.' : 'Not connected: can\'t reach the AutoScrum backend yet, still trying...'">
+      <span class="dot" [class.on]="pushFeed.connected()" role="img" [attr.aria-label]="pushFeed.connected() ? 'Connected' : 'Not connected'"></span> From VS Code
+    </span>
     <div class="segmented" role="group" aria-label="My Work view">
       <button [class.active]="view() === 'branches'" [attr.aria-pressed]="view() === 'branches'" (click)="view.set('branches')"><i class="bi bi-grid" aria-hidden="true"></i> Branches</button>
       <button [class.active]="view() === 'timeline'" [attr.aria-pressed]="view() === 'timeline'" (click)="view.set('timeline')"><i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Timeline</button>

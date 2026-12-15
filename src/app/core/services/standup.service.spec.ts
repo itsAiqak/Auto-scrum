@@ -20,7 +20,7 @@ const myPlan = (date: string, today: string[], more: Partial<DayPlan> = {}): Day
   memberId: 'haiqal', date, notes: [], today: today.map(text => ({ text, source: 'manual' })), blockers: ['Earlier blocker'],
   resolvedBlockers: [], reviewed: { yesterday: false, blockers: false }, submittedAt: null, ...more
 });
-/** Puts plans of mine for past days in memory. The app can't load them (the backend has no plans), and I have no dummy ones. */
+/** Puts plans of mine for past days in memory, as if loaded (tests never call `connect()`, and I have no dummy ones). */
 const seedMyPlans = (service: StandupService, plans: DayPlan[]) =>
   (service as unknown as { plans: WritableSignal<DayPlan[]> }).plans.update(current => [...current, ...plans]);
 /** My plan for yesterday: two items, one blocker. */
@@ -148,18 +148,65 @@ describe('StandupService: real pushes from the AutoScrum extension', () => {
   });
 });
 
-describe('StandupService: my plans stay in memory', () => {
-  it('keeps edits without calling any backend (it has nothing to save plans in)', () => {
+describe('StandupService: saving my plans to the backend (/plans)', () => {
+  let service: StandupService;
+  /** A stand-in backend that already has these plans saved; it answers PUTs like PUT /plans does. */
+  const backend = (saved: unknown[]) =>
+    vi.fn(async (_url: string, init?: RequestInit) => (init?.method === 'PUT' ? Response.json({ saved: true }) : Response.json(saved)));
+  /** [url, plan] of each PUT so far. */
+  const puts = (fetch: ReturnType<typeof backend>) =>
+    fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([url, init]): [string, DayPlan] => [url, JSON.parse(init!.body as string)]);
+
+  beforeEach(() => {
     TestBed.configureTestingModule({});
-    const service = TestBed.inject(StandupService);
-    const fetch = vi.fn();
+    service = TestBed.inject(StandupService);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('saves nothing before connect(), so tests never reach the backend', () => {
+    const fetch = backend([]);
     vi.stubGlobal('fetch', fetch);
+    service.addItem('today', 'Not saved');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('loads my saved plans of the last two weeks', async () => {
+    const fetch = backend([myPlan(service.latestDate, ['Saved item'])]);
+    vi.stubGlobal('fetch', fetch);
+    await service.connect();
+    expect(fetch.mock.calls[0][0]).toBe(`/plans?member=haiqal&from=${addWorkdays(service.latestDate, -10)}`);
+    expect(service.myStandup().today.map(item => item.text)).toEqual(['Saved item']);
+    expect(service.myStandup().blockers).toEqual(['Earlier blocker']);
+  });
+
+  it('copes with a saved plan that lacks some lists', async () => {
+    vi.stubGlobal('fetch', backend([{ memberId: 'haiqal', date: service.latestDate, today: [{ text: 'Only today', source: 'manual' }] }]));
+    await service.connect();
+    expect(service.myStandup().today.map(item => item.text)).toEqual(['Only today']);
+    expect(service.myStandup().blockers).toEqual([]);
+  });
+
+  it('saves the whole plan for the day after each edit', async () => {
+    const fetch = backend([]);
+    vi.stubGlobal('fetch', fetch);
+    await service.connect();
     service.addItem('today', 'Build member detail page');
     service.addItem('blockers', 'Waiting for repo access');
-    expect(service.myStandup().today.map(item => item.text)).toEqual(['Build member detail page']);
-    expect(service.myStandup().blockers).toEqual(['Waiting for repo access']);
-    expect(fetch).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
+    await vi.waitFor(() =>
+      expect(puts(fetch).at(-1)).toEqual([
+        '/plans',
+        expect.objectContaining({ memberId: 'haiqal', date: service.latestDate, today: [{ text: 'Build member detail page', source: 'manual' }], blockers: ['Waiting for repo access'] })
+      ])
+    );
+  });
+
+  it('keeps an edit made while loading, on top of the saved plan, and saves both', async () => {
+    const fetch = backend([myPlan(service.latestDate, ['Saved item'])]);
+    vi.stubGlobal('fetch', fetch);
+    service.addItem('today', 'Typed while loading');
+    await service.connect();
+    expect(service.myStandup().today.map(item => item.text)).toEqual(['Saved item', 'Typed while loading']);
+    await vi.waitFor(() => expect(puts(fetch).at(-1)?.[1].today.map(item => item.text)).toEqual(['Saved item', 'Typed while loading']));
   });
 });
 

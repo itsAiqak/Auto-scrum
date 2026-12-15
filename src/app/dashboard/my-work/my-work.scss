@@ -1,6 +1,8 @@
 :host { display: block; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
 .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.on { background: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
 
 .repos { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 16px; }
 .chip { border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); padding: 5px 12px; font-size: 12px; font-weight: 700; }

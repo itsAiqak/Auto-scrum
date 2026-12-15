@@ -32,14 +32,14 @@ h2 { margin: 0; color: var(--accent); font-size: 22px; font-weight: 800; display
 .empty { margin: 0; color: var(--muted); font-size: 13px; font-style: italic; }
 
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.suggestion { border: 1.5px dashed #b9cbf5; background: var(--primary-soft); color: var(--primary); border-radius: var(--radius-pill); padding: 7px 14px; font-size: 12px; font-weight: 700; text-align: left; display: flex; gap: 6px; align-items: center; }
-.suggestion:hover { background: #dbe6ff; }
-.suggestion.carried { border-color: #efd39a; background: var(--warning-soft); color: var(--warning); }
-.suggestion.carried:hover { background: #ffecc2; }
+.suggestion { border: 1.5px dashed color-mix(in srgb, var(--primary) 30%, var(--primary-soft)); background: var(--primary-soft); color: var(--primary); border-radius: var(--radius-pill); padding: 7px 14px; font-size: 12px; font-weight: 700; text-align: left; display: flex; gap: 6px; align-items: center; }
+.suggestion:hover { background: color-mix(in srgb, var(--primary-soft), var(--primary) 10%); }
+.suggestion.carried { border-color: color-mix(in srgb, var(--warning) 30%, var(--warning-soft)); background: var(--warning-soft); color: var(--warning); }
+.suggestion.carried:hover { background: color-mix(in srgb, var(--warning-soft), var(--warning) 10%); }
 
 .add-row { margin-top: 20px; display: flex; gap: 8px; }
 .add-row input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 11px 18px; font-size: 14px; color: var(--text); background: var(--surface-soft); }
-.add-row input:focus { outline: 2px solid #c3d4fb; border-color: var(--primary); background: var(--surface); }
+.add-row input:focus { outline: 2px solid color-mix(in srgb, var(--primary) 30%, var(--primary-soft)); border-color: var(--primary); background: var(--surface); }
 .add-button { border: 0; border-radius: var(--radius-pill); background: var(--primary-soft); color: var(--primary); padding: 0 20px; font-size: 13px; font-weight: 800; }
 
 .dialog-foot { margin-top: 22px; display: flex; justify-content: flex-end; }

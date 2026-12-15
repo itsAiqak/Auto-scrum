@@ -9,9 +9,11 @@ import { StandupService } from './app/core/services/standup.service';
 bootstrapApplication(App, {
   providers: [
     provideRouter(routes),
-    // My real pushes from the NestJS backend, not awaited so the page opens straight away. Not in unit tests.
+    // My real pushes and saved plans from the NestJS backend, not awaited so the page opens straight away. Not in unit tests.
     provideAppInitializer(() => {
-      void inject(PushFeedService).connect(inject(StandupService).me.gitEmails);
+      const standup = inject(StandupService);
+      void inject(PushFeedService).connect(standup.me.gitEmails);
+      void standup.connect();
     })
   ]
 }).catch(err => console.error(err));

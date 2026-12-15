@@ -16,21 +16,11 @@ export type TrackerEvent = {
     /** The whole message: subject, blank line, body. */
     message: string;
     author: { name: string; email: string };
-    /** ISO date-time, see `backendDate` */
+    /** ISO date-time in UTC ('…Z'). */
     committedAt: string;
     stats: { files: number; insertions: number; deletions: number };
   };
 };
-
-/**
- * The backend's dates come back shifted: it stores UTC, but its MySQL driver reads that back as the server's local time
- * (at +08:00, 8 h early). The shifted date's local clock holds the real UTC time, so read it as UTC.
- * Assumes the backend runs in the browser's timezone. Drop this once the backend returns real UTC.
- */
-export function backendDate(value: string): Date {
-  const d = new Date(value);
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()));
-}
 
 /** The app's Commit: subject line only, local time, branch without the remote ('origin/'). No web link: the extension doesn't send the remote URL. */
 export function toCommit(event: TrackerEvent): Commit {
@@ -42,7 +32,7 @@ export function toCommit(event: TrackerEvent): Commit {
     repo: event.repository,
     branch: event.branch?.replace(/^[^/]+\//, '') || 'unknown',
     message: commit.message.split('\n', 1)[0].trim(),
-    timestamp: toLocalMinute(backendDate(commit.committedAt)),
+    timestamp: toLocalMinute(new Date(commit.committedAt)),
     filesChanged: commit.stats?.files ?? 0
   };
 }
@@ -58,8 +48,8 @@ export function toCommits(events: TrackerEvent[]): Commit[] {
 
 /**
  * My commits pushed through the AutoScrum extension. StandupService adds them to the dummy data.
- * The backend has no commit list and no live updates: `GET /tracker/email?email=` gives one commit per email,
- * loaded once (refresh the page for newer ones).
+ * `GET /tracker/email?email=&page=&limit=` gives them a page at a time (`{ data, pagination }`).
+ * No live updates: loaded once (refresh the page for newer ones).
  */
 @Injectable({ providedIn: 'root' })
 export class PushFeedService {
@@ -78,11 +68,15 @@ export class PushFeedService {
     try {
       const events: TrackerEvent[] = [];
       for (const email of emails) {
-        const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}`);
-        if (response.status === 404) continue; // nothing pushed from this email yet
-        if (!response.ok) return false;
-        // One event today; also takes a list, in case the backend returns all of them one day.
-        events.push(...[await response.json()].flat());
+        // shortcut: reads every page of this email's history; stop at the first page older than two weeks if it grows large.
+        for (let page = 1, pages = 1; page <= pages; page++) {
+          const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}&limit=100&page=${page}`);
+          if (response.status === 404) break; // nothing pushed from this email yet
+          if (!response.ok) return false;
+          const body: { data: TrackerEvent[]; pagination: { totalPages: number } } = await response.json();
+          events.push(...body.data);
+          pages = body.pagination.totalPages;
+        }
       }
       this.commits.set(toCommits(events));
       this.connected.set(true);

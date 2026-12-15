@@ -17,9 +17,12 @@ import { standupToText } from '../shared/utils/standup-text';
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
   imports: [RouterLink, SidebarComponent, TopbarComponent, StandupNoteCardComponent, MyWorkComponent, EditDialogComponent, ScrumDialogComponent, LookingBackComponent],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.theme-dark]': 'dark()' }
 })
 export class DashboardComponent {
+  /** Dark unless this browser picked light. */
+  protected readonly dark = signal(storedTheme() !== 'light');
   protected readonly standup = inject(StandupService);
   protected readonly live = inject(ScrumSessionService);
   protected readonly mine = this.standup.myStandup;
@@ -90,4 +93,15 @@ export class DashboardComponent {
   protected startScrum(): void {
     this.scrumDialog().open();
   }
+
+  protected toggleTheme(): void {
+    this.dark.update(dark => !dark);
+    try { localStorage.setItem(THEME_KEY, this.dark() ? 'dark' : 'light'); } catch { /* storage unavailable: resets on reload */ }
+  }
+}
+
+const THEME_KEY = 'autoscrum.theme';
+
+function storedTheme(): string | null {
+  try { return localStorage.getItem(THEME_KEY); } catch { return null; }
 }
