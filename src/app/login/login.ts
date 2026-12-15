@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../core/services/auth.service';
+import { BrandLogoComponent } from '../shared/components/brand-logo/brand-logo';
 
 export type AuthMode = 'login' | 'register';
 
@@ -14,6 +15,7 @@ export function safeNextPath(next: string | null | undefined): string {
   selector: 'app-login',
   templateUrl: './login.html',
   styleUrl: './login.scss',
+  imports: [BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginComponent {

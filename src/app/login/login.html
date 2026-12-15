@@ -1,11 +1,9 @@
 <div class="auth-shell">
   <section class="auth-card surface" aria-labelledby="auth-heading">
     <div class="brand">
-      <span class="brand-badge" aria-hidden="true"><i class="bi bi-lightning-charge-fill"></i></span>
-      <div>
-        <h1 id="auth-heading">AutoScrum</h1>
-        <p>Daily standup, Git activity, and Jira in one place.</p>
-      </div>
+      <app-brand-logo size="lg" />
+      <h1 id="auth-heading" class="sr-only">AutoScrum</h1>
+      <p>Sign in to prepare your daily standup from Git commits and Jira.</p>
     </div>
 
     <div class="segmented mode-switch" role="tablist" aria-label="Authentication mode">
@@ -108,7 +106,7 @@
           <i class="bi bi-hourglass-split" aria-hidden="true"></i>
           <span>{{ mode() === 'login' ? 'Signing in…' : 'Creating account…' }}</span>
         } @else {
-          <i class="bi" [class]="mode() === 'login' ? 'bi-box-arrow-in-right' : 'bi-person-plus-fill'" aria-hidden="true"></i>
+          <i class="bi" [class]="mode() === 'login' ? 'bi-box-arrow-in-right' : 'bi-person-plus'" aria-hidden="true"></i>
           <span>{{ mode() === 'login' ? 'Sign in' : 'Create account' }}</span>
         }
       </button>

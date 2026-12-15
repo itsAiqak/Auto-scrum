@@ -3,10 +3,6 @@
   <main class="workspace">
     <app-topbar [subtitle]="subtitle">
       <!-- No Submit button for now: Finish in the scrum dialog records the standup. -->
-      <button class="theme-toggle" role="switch" [attr.aria-checked]="dark()" aria-label="Dark mode" [title]="dark() ? 'Switch to light mode' : 'Switch to dark mode'" (click)="toggleTheme()">
-        <i class="bi bi-sun-fill" aria-hidden="true"></i><i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
-        <span class="knob" aria-hidden="true"><i class="bi bi-sun-fill"></i><i class="bi bi-moon-stars-fill"></i></span>
-      </button>
       <button class="icon-btn" (click)="copyForChat()" [title]="copied() ? 'Copied!' : 'Copy for Slack / Teams'" [attr.aria-label]="copied() ? 'Copied' : 'Copy standup for Slack or Teams'">
         <i class="bi" [class]="copied() ? 'bi-clipboard-check-fill' : 'bi-clipboard'" aria-hidden="true"></i>
       </button>

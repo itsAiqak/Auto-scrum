@@ -1,23 +1,49 @@
 <aside class="sidebar" aria-label="Main navigation">
-  <div class="profile">
-    <span class="avatar" [attr.aria-label]="'Signed in as ' + me.name">{{ me.initials }}</span>
-    <strong class="name">{{ me.name }}</strong>
-    <span class="role">{{ me.role }}</span>
-  </div>
+  <a class="brand-link" routerLink="/dashboard" aria-label="AutoScrum home">
+    <app-brand-logo class="logo-full" size="sm" />
+    <app-brand-logo class="logo-compact" size="sm" [compact]="true" />
+  </a>
 
   <nav class="nav-list">
     @for (item of navigationItems; track item.id) {
-      <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="item.label">
+      <a
+        class="nav-item"
+        [routerLink]="item.route"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        [title]="item.label"
+      >
         <i class="bi" [class]="item.icon" aria-hidden="true"></i>
         <span class="nav-label">{{ item.label }}</span>
-        <span class="active-dot" aria-hidden="true"></span>
       </a>
     }
   </nav>
 
-  <button type="button" class="nav-item sign-out" title="Sign out" (click)="signOut()">
-    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-    <span class="nav-label">Sign out</span>
-  </button>
+  <div class="sidebar-footer">
+    <div class="profile" [title]="me.name + ' · ' + me.role">
+      <span class="avatar" [style.background]="me.avatarColor" [attr.aria-label]="'Signed in as ' + me.name">{{ me.initials }}</span>
+      <div class="profile-meta">
+        <strong class="name">{{ me.name }}</strong>
+        <span class="role">{{ me.role }}</span>
+      </div>
+    </div>
 
+    <div class="footer-actions">
+      <button
+        type="button"
+        class="nav-item footer-btn"
+        [attr.aria-pressed]="theme.dark()"
+        [title]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
+        (click)="theme.toggle()"
+      >
+        <i class="bi" [class]="theme.dark() ? 'bi-sun' : 'bi-moon-stars'" aria-hidden="true"></i>
+        <span class="nav-label">{{ theme.dark() ? 'Light mode' : 'Dark mode' }}</span>
+      </button>
+
+      <button type="button" class="nav-item footer-btn sign-out" title="Sign out" (click)="signOut()">
+        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+        <span class="nav-label">Sign out</span>
+      </button>
+    </div>
+  </div>
 </aside>

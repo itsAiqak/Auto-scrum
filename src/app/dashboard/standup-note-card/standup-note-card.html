@@ -1,8 +1,8 @@
 <article class="note-card" [class]="accent()">
-  <i class="bi watermark" [class]="icon()" aria-hidden="true"></i>
   <header class="card-head">
-    <div class="ring" [style.--value]="count() ? 100 : 0"><span>{{ count() }}</span></div>
+    <span class="head-icon" aria-hidden="true"><i class="bi" [class]="icon()"></i></span>
     <div class="head-text"><h3>{{ title() }}</h3><p>{{ meta() }}</p></div>
+    <span class="count-pill">{{ count() }}</span>
   </header>
 
   @if (aiNote()) {

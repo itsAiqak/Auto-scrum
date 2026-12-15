@@ -3,45 +3,41 @@
   display: grid;
   place-items: center;
   padding: 24px 16px;
+  background: var(--bg);
 }
 
 .auth-card {
-  width: min(100%, 440px);
-  padding: 30px 28px;
+  width: min(100%, 420px);
+  padding: 32px 28px 28px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
   display: grid;
   gap: 20px;
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.brand-badge {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 16px;
   display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #4b7ef0, var(--primary-dark));
-  color: #fff;
-  font-size: 22px;
-  box-shadow: 0 8px 18px #3a6ee840;
-}
-
-.brand h1 {
-  margin: 0;
-  color: var(--primary);
-  font-size: 22px;
-  font-weight: 800;
+  gap: 10px;
+  justify-items: start;
 }
 
 .brand p {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.45;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .mode-switch {
@@ -59,12 +55,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-radius: var(--radius-md);
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .auth-form {
@@ -75,28 +71,29 @@
 .auth-form label {
   display: grid;
   gap: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .auth-form label small {
-  font-weight: 600;
-  opacity: 0.8;
+  color: var(--muted);
+  font-weight: 500;
 }
 
 .auth-form input {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
   color: var(--text);
   background: var(--surface-soft);
   font-size: 14px;
+  transition: border-color .15s, background .15s;
 }
 
 .auth-form input:focus {
-  outline: 2px solid #c3d4fb;
+  outline: 2px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
   border-color: var(--primary);
   background: var(--surface);
 }
@@ -109,8 +106,8 @@
 
 .submit-btn {
   width: 100%;
-  margin-top: 6px;
-  padding: 12px 18px;
+  margin-top: 4px;
+  padding: 10px 16px;
   font-size: 14px;
 }
 
