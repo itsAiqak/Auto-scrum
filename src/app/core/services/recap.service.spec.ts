@@ -34,6 +34,16 @@ describe('RecapService', () => {
     expect(service.status()).toBe('ready');
   });
 
+  it('asks every email to leave out the repos skipped in Settings', async () => {
+    const fetch = vi.fn(async (_url: string) => Response.json(recap()));
+    vi.stubGlobal('fetch', fetch);
+    await TestBed.inject(RecapService).load(['me@work.com', 'me@home.com'], '2026-12-14', [], ['auto scrum', 'b']);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/recap?email=me%40work.com&date=2026-12-14&skip=auto%20scrum&skip=b',
+      '/recap?email=me%40home.com&date=2026-12-14&skip=auto%20scrum&skip=b'
+    ]);
+  });
+
   it("is unavailable when the backend answers without its AI (fallback)", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json(recap({ source: 'fallback' }))));
     const service = TestBed.inject(RecapService);

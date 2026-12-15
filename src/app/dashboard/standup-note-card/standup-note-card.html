@@ -44,13 +44,17 @@
   <ng-template #groupView let-group>
     @if (group.title) { <p class="group-title" [class.ai]="group.ai">@if (group.ai) { <i class="bi bi-stars" aria-hidden="true"></i> }{{ group.title }}@if (group.ai) { <span class="ai-tag" title="Written by a local AI from your commits and code changes. Check it before reading it out."><i class="bi bi-stars" aria-hidden="true"></i> AI</span> }</p> }
     @if (group.status) {
-      <p class="group-status" role="status">{{ group.status }}</p>
+      <p class="group-status" [class.working]="group.working" role="status">@if (group.working) {<i class="bi bi-stars" aria-hidden="true"></i> }<span>{{ group.status }}</span></p>
+      @if (group.working) { <div class="ai-skeleton" aria-hidden="true"><span></span><span></span><span></span></div> }
     } @else {
       <ul class="item-list" [class.ai]="group.ai">
-        @for (item of group.items; track $index) {
+        @for (item of group.ai && !expanded() ? group.items.slice(0, maxVisible) : group.items; track $index) {
           <li [attr.title]="group.more ? item : null" [class.checkable]="group.checks" [class.done]="group.checks?.[$index]">@if (group.checks) {<button type="button" class="tick" [attr.aria-pressed]="group.checks[$index]" [attr.aria-label]="(group.checks[$index] ? 'Mark not done: ' : 'Mark done: ') + item" (click)="group.toggle?.($index)"><i class="bi" [class]="group.checks[$index] ? 'bi-check-circle-fill' : 'bi-circle'" aria-hidden="true"></i></button>}{{ item }}@if (group.details?.[$index]; as detail) { <small class="detail" [title]="detail">{{ detail }}</small> }</li>
         }
       </ul>
+      @if (group.ai && group.items.length > maxVisible) {
+        <button type="button" class="more" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{ expanded() ? 'Show less' : '+' + (group.items.length - maxVisible) + ' more' }}</button>
+      }
     }
   </ng-template>
 

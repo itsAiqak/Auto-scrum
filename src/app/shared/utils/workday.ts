@@ -49,16 +49,8 @@ export function relativeDay(value: string, today = toIsoDate(new Date())): strin
   return parseIsoDate(value.slice(0, 10)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-/** How long after the standup starts the page still shows it, before moving on to the next one. */
-export const STANDUP_GRACE_MINUTES = 60;
-
-/**
- * The standup the app prepares: today's until an hour after it starts ('HH:mm'), then the next workday's,
- * so in the afternoon "Yesterday" fills with today's work. On weekends: Monday's.
- */
-export function nextStandupDay(now = new Date(), standupTime = '09:30'): string {
+/** The standup the app prepares: today's until midnight, so "Yesterday" and "Today" always mean what they say. On weekends: Monday's. */
+export function nextStandupDay(now = new Date()): string {
   const today = toIsoDate(now);
-  const [hours, minutes] = standupTime.split(':').map(Number);
-  const over = now.getHours() * 60 + now.getMinutes() >= hours * 60 + minutes + STANDUP_GRACE_MINUTES;
-  return isWorkday(today) && !over ? today : addWorkdays(today, 1);
+  return isWorkday(today) ? today : addWorkdays(today, 1);
 }

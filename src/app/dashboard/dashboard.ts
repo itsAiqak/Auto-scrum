@@ -36,10 +36,9 @@ export class DashboardComponent {
   protected readonly live = inject(ScrumSessionService);
   protected readonly mine = this.standup.myStandup;
 
-  /** After today's standup: the page prepares the next one, and "Yesterday" is today's work so far. */
-  protected readonly preparingNext = this.standup.latestDate !== toIsoDate(new Date());
-  protected readonly subtitle = this.preparingNext
-    ? `Getting ready for ${formatDate(this.standup.latestDate, 'EEEE', 'en-US')}'s standup: "Yesterday" is your work ${this.standup.myStandup().yesterdayDate === toIsoDate(new Date()) ? 'today so far' : 'on ' + formatDate(this.standup.myStandup().yesterdayDate, 'EEE, d MMM', 'en-US')}`
+  /** On weekends the page prepares Monday's standup. */
+  protected readonly subtitle = this.standup.latestDate !== toIsoDate(new Date())
+    ? `Getting ready for ${formatDate(this.standup.latestDate, 'EEEE', 'en-US')}'s standup: "Yesterday" is your work on ${formatDate(this.standup.myStandup().yesterdayDate, 'EEE, d MMM', 'en-US')}`
     : 'Yesterday from your commits and Jira, today from your plan';
 
   private readonly editDialog = viewChild.required(EditDialogComponent);
@@ -55,7 +54,7 @@ export class DashboardComponent {
     const work = recap?.source === 'llm' ? recap.completedWork : [];
     const summary: NoteGroup = { title: 'AI summary', items: work.map(w => [...w.tickets, w.title].join(' · ')), details: work.map(w => w.description), ai: true };
     const ai: NoteGroup[] = !yesterday.length ? (work.length ? [summary] : [])
-      : status === 'loading' ? [{ title: 'AI summary', items: [], ai: true, status: 'The AI is summarising your commits…' }]
+      : status === 'loading' ? [{ title: 'AI summary', items: [], ai: true, status: 'The AI is summarising your commits…', working: true }]
       : status === 'unavailable' ? [{ title: 'AI summary', items: [], ai: true, status: 'AI summary unavailable right now. Your commits are below.' }]
       : work.length ? [summary]
       : [];
@@ -63,7 +62,7 @@ export class DashboardComponent {
     const branches = `${yesterday.length} ${yesterday.length === 1 ? 'branch' : 'branches'}`;
     // What I planned for that day, ticked as I go (or the next morning); a guess from commits until I tick it.
     const plan: NoteGroup[] = planReview.length ? [{
-      title: `${yesterdayDate === toIsoDate(new Date()) ? 'Planned for today' : 'Planned'} · ${planReview.filter(item => item.done).length}/${planReview.length} done`,
+      title: `Planned · ${planReview.filter(item => item.done).length}/${planReview.length} done`,
       items: planReview.map(item => shortenStory(item.text)),
       checks: planReview.map(item => item.done),
       toggle: index => this.standup.setPlanReviewDone(index, !planReview[index].done)
@@ -76,7 +75,8 @@ export class DashboardComponent {
       groups: [
         ...plan,
         ...ai,
-        ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => summarizeCommit(commit.message)), more: folded })),
+        // Folded under the AI summary they're there to check it, so exact; without it they're the summary, so shortened.
+        ...yesterday.map(work => ({ title: `${work.branch} · ${work.repo}`, items: work.commits.map(commit => (folded ? commit.message : summarizeCommit(commit.message))), more: folded })),
         // The first few only: a busy Jira day would push everything else off the card (the link chips list them all).
         // Folded, the link chips alone list them.
         ...(moved.length && !folded ? [{ title: 'Moved in Jira', items: [...moved.slice(0, MOVED_SHOWN).map(t => `${t.key} ${t.summary} → ${t.status}`), ...(moved.length > MOVED_SHOWN ? [`+${moved.length - MOVED_SHOWN} more`] : [])] }] : []),
@@ -115,6 +115,12 @@ export class DashboardComponent {
       meta: blockers.length ? `${blockers.length} ${blockers.length === 1 ? 'blocker' : 'blockers'}` : 'All clear',
       chips: resolvedBlockers.length ? [`${resolvedBlockers.length} resolved since yesterday`] : []
     };
+  });
+
+  /** "Use N flagged tickets" on the empty Blockers card. */
+  protected readonly flaggedLabel = computed(() => {
+    const count = this.standup.myFlagged().length;
+    return count ? `Use ${count} flagged ${count === 1 ? 'ticket' : 'tickets'} from Jira` : '';
   });
 
   /** Who has a plan for the standup (or finished a scrum turn), by first name. */

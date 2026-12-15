@@ -6,11 +6,11 @@ export type NoteAccent = 'violet' | 'blue' | 'teal' | 'tertiary' | 'red';
 /**
  * Items under a small heading, e.g. one branch's commits. No title: the items show without a heading.
  * `ai`: written by the local AI, so it gets the AI tag. `details[i]`: smaller text under `items[i]`.
- * `status`: a line shown instead of the items (e.g. while the AI is still writing).
+ * `status`: a line shown instead of the items (e.g. while the AI is still writing). `working`: the AI is writing, so it's animated.
  * `more`: folded under the card's `moreLabel` toggle (e.g. the raw commits once the AI summary covers them).
  * `checks[i]`: item i has a done tick; clicking it calls `toggle(i)`.
  */
-export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string; more?: boolean; checks?: boolean[]; toggle?: (index: number) => void };
+export type NoteGroup = { title: string; items: string[]; ai?: boolean; details?: string[]; status?: string; working?: boolean; more?: boolean; checks?: boolean[]; toggle?: (index: number) => void };
 
 /** A chip that opens a page, e.g. a Jira ticket. `done` shows it in the "done" colour. */
 export type NoteLink = { label: string; url: string; title?: string; done?: boolean };
@@ -31,7 +31,7 @@ export class StandupNoteCardComponent {
   readonly accent = input.required<NoteAccent>();
   readonly meta = input('');
   readonly items = input<string[]>([]);
-  /** Shown instead of `items` when given, every item (no "+N more"). */
+  /** Shown instead of `items` when given, every item (no "+N more"), except AI groups: first 3, then "+N more". */
   readonly groups = input<NoteGroup[]>([]);
   readonly emptyText = input('Nothing yet');
   readonly chips = input<string[]>([]);
@@ -58,6 +58,7 @@ export class StandupNoteCardComponent {
   );
   protected readonly shownGroups = computed(() => this.groups().filter(group => !group.more));
   protected readonly moreGroups = computed(() => this.groups().filter(group => group.more));
+  protected readonly maxVisible = MAX_VISIBLE;
   /** "+N more" was clicked: every item shows. */
   protected readonly expanded = signal(false);
   protected readonly visibleItems = computed(() => (this.expanded() ? this.items() : this.items().slice(0, MAX_VISIBLE)));

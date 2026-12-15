@@ -29,7 +29,7 @@ export class MyWorkComponent {
   protected readonly repo = signal<string | null>(null);
   protected readonly showOlder = signal(false);
 
-  protected readonly repos = computed(() => [...new Set(this.standup.myBranches().map(b => b.repo))].sort());
+  protected readonly repos = this.standup.myRepos;
   protected readonly branches = computed(() => this.standup.myBranches().filter(b => !this.repo() || b.repo === this.repo()));
   private readonly recent = computed(() => this.branches().filter(b => daysAgo(b.lastPush) <= RECENT_DAYS));
   protected readonly olderCount = computed(() => this.branches().length - this.recent().length);

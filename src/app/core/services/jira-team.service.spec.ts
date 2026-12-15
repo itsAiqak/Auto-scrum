@@ -51,4 +51,18 @@ describe('Team board from Jira', () => {
     // My own card never gets Jira stand-ins: my plan is mine to write.
     expect(standup.myStandup().today).toEqual([]);
   });
+
+  it('offers my flagged Jira tickets as blockers, added only when I ask', async () => {
+    localStorage.setItem('autoscrum.me', 'haiqal');
+    TestBed.configureTestingModule({});
+    const flaggedMe: JiraTeam = { ...team, people: [{ ...team.people[0], flagged: [ticket('A-8', 'Blocked')] }] };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(flaggedMe)));
+    const standup = TestBed.inject(StandupService);
+    await TestBed.inject(JiraTeamService).start(standup.latestDate);
+
+    expect(standup.myFlagged()).toEqual(['A-8 Work on A-8 (flagged in Jira)']);
+    expect(standup.myStandup().blockers).toEqual([]);
+    standup.addFlaggedBlockers();
+    expect(standup.myStandup().blockers).toEqual(['A-8 Work on A-8 (flagged in Jira)']);
+  });
 });
