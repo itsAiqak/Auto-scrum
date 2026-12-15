@@ -49,18 +49,22 @@ describe('PushFeedService mapping (NestJS tracker events → Commit)', () => {
 describe('PushFeedService loading', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  /** GET /tracker/email: one page of an author's events. */
-  const page = (...events: TrackerEvent[]) => Response.json({ data: events, pagination: { page: 1, limit: 100, total: events.length, totalPages: 1 } });
-
-  it('asks for the commits of each of my git emails; 404 means none yet', async () => {
-    const fetch = vi.fn(async (url: string) =>
-      url.includes(encodeURIComponent('me@work.com')) ? page(trackerEvent('a'), trackerEvent('b')) : new Response(null, { status: 404 })
-    );
+  it('reads every page of each of my git emails; 404 means none yet', async () => {
+    const pages: Record<string, TrackerEvent[]> = { '1': [trackerEvent('a'), trackerEvent('b')], '2': [trackerEvent('c')] };
+    const fetch = vi.fn(async (url: string) => {
+      const query = new URL(url, 'http://x').searchParams;
+      if (query.get('email') !== 'me@work.com') return new Response(null, { status: 404 });
+      return Response.json({ data: pages[query.get('page')!], pagination: { page: Number(query.get('page')), limit: 100, total: 3, totalPages: 2 } });
+    });
     vi.stubGlobal('fetch', fetch);
     const feed = TestBed.inject(PushFeedService);
     await feed.connect(['me@work.com', 'me@home.com']);
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/tracker/email?email=me%40work.com&limit=100', '/tracker/email?email=me%40home.com&limit=100']);
-    expect(feed.commits().map(c => c.sha)).toEqual(['a', 'b']);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/tracker/email?email=me%40work.com&limit=100&page=1',
+      '/tracker/email?email=me%40work.com&limit=100&page=2',
+      '/tracker/email?email=me%40home.com&limit=100&page=1'
+    ]);
+    expect(feed.commits().map(c => c.sha)).toEqual(['a', 'b', 'c']);
     expect(feed.connected()).toBe(true);
   });
 });

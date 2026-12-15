@@ -84,12 +84,15 @@ export class PushFeedService {
     try {
       const events: TrackerEvent[] = [];
       for (const email of emails) {
-        // shortcut: first page only, the 100 newest; follow `pagination` if older history is needed.
-        const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}&limit=100`);
-        if (response.status === 404) continue; // nothing pushed from this email yet
-        if (!response.ok) return null;
-        const body: { data: TrackerEvent[] } = await response.json();
-        events.push(...body.data);
+        // shortcut: reads every page of this email's history; stop at the first page older than two weeks if it grows large.
+        for (let page = 1, pages = 1; page <= pages; page++) {
+          const response = await fetch(`${TRACKER_API_URL}/email?email=${encodeURIComponent(email)}&limit=100&page=${page}`);
+          if (response.status === 404) break; // nothing pushed from this email yet
+          if (!response.ok) return null;
+          const body: { data: TrackerEvent[]; pagination: { totalPages: number } } = await response.json();
+          events.push(...body.data);
+          pages = body.pagination.totalPages;
+        }
       }
       return toCommits(events);
     } catch {

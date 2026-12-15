@@ -17,7 +17,7 @@
 .panel { padding: 22px 24px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
 
-.not-saved { display: flex; align-items: center; gap: 8px; margin: -4px 0 16px; padding: 10px 14px; border-radius: var(--radius-md); background: #fff4e5; color: #8a4b00; font-size: 13px; font-weight: 600; }
+.not-saved { display: flex; align-items: center; gap: 8px; margin: -4px 0 16px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning); font-size: 13px; font-weight: 600; }
 .carry-blocker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 16px; padding: 10px 12px 10px 16px; border-radius: var(--radius-md); background: var(--surface-soft); border: 1px solid var(--border); color: var(--text); font-size: 13px; }
 .carry-blocker > i { color: var(--danger); }
 .carry-blocker > span { flex: 1; min-width: 200px; }
